@@ -399,6 +399,9 @@ requiredBeforeEdit:
         .routine-due-soon{background:#fff7e8;color:#7a5200}
         .routine-frequency-buttons{display:flex;flex-wrap:wrap;gap:.45rem}
         .routine-frequency-filters{margin-top:.7rem}
+        .routine-frequency-result{margin:.65rem 0}
+        .routine-frequency-result[hidden],.task-item[hidden]{display:none}
+        .routine-frequency-result p{margin:.25rem 0}
         .routine-frequency-chip{min-height:44px;padding:.35rem .75rem;border-radius:20px;border:1px solid #64748b;background:#fff;color:#17233a;font:inherit;cursor:pointer}
         .routine-frequency-chip[aria-pressed="true"]{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
         .routine-frequency-chip:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
@@ -1830,7 +1833,7 @@ requiredBeforeEdit:
                         </div>
 
                         <div id="routineFrequencyFilters" class="routine-frequency-buttons routine-frequency-filters" role="group" aria-label="Frekvens">
-                            <button type="button" class="routine-frequency-chip" data-routine-frequency="all" aria-pressed="true">Alle</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="all" aria-pressed="true">Vis alle</button>
                             <button type="button" class="routine-frequency-chip" data-routine-frequency="daily" aria-pressed="false">Daglige</button>
                             <button type="button" class="routine-frequency-chip" data-routine-frequency="weekly" aria-pressed="false">Ugentlige</button>
                             <button type="button" class="routine-frequency-chip" data-routine-frequency="every_14_days" aria-pressed="false">Hver 14. dag</button>
@@ -1841,6 +1844,10 @@ requiredBeforeEdit:
                         <p id="routineFrequencyScope" class="task-filter-text" role="status" hidden>Viser kun rutiner med frist i dag eller tidligere.</p>
                     </div>
 
+                    <div id="routineFrequencyResult" class="routine-frequency-result" hidden>
+                        <p id="routineFrequencyResultText" role="status"></p>
+                        <button id="routineFrequencyResultOpen" type="button" class="routine-frequency-chip" hidden></button>
+                    </div>
                     <div id="taskList" class="task-list">
                         <div class="loading-box">Henter dagens rutiner...</div>
                     </div>
@@ -4584,6 +4591,26 @@ function formatDeadlineLabel(task) {
             saveButton.classList.toggle("is-dirty", isDirty);
         }
 
+        function showSavedRoutineFrequency(task, card, frequency, templateSaveFailed) {
+            const result = document.getElementById("routineFrequencyResult");
+            const message = document.getElementById("routineFrequencyResultText");
+            const openButton = document.getElementById("routineFrequencyResultOpen");
+            if (!task || !card.isConnected || !result || !message || !openButton) return;
+
+            const label = getFrequencyLabel(frequency);
+            const leftCurrentFilter = !matchesFilter(task);
+            card.hidden = leftCurrentFilter;
+            result.hidden = false;
+            message.textContent = templateSaveFailed
+                ? `Kortet er flyttet til ${label.toLowerCase()} frekvens, men skabelonen kunne ikke opdateres.`
+                : `Frekvens gemt: ${label}. Rutinen vises under den nye frekvens.`;
+            openButton.dataset.savedFrequency = frequency;
+            openButton.textContent = `Vis frekvens: ${label.toLowerCase()}`;
+            openButton.hidden = !leftCurrentFilter;
+            if (leftCurrentFilter) openButton.focus();
+            updateKpis();
+        }
+
         async function saveTaskFrequency(instanceId) {
             const normalizedInstanceId = String(instanceId || "").trim();
             if (!normalizedInstanceId) return;
@@ -4604,6 +4631,7 @@ function formatDeadlineLabel(task) {
             const defaultLabel = saveButton.dataset.defaultLabel || "Gem frekvens";
             const frequencyConfig = getFrequencyConfig(nextFrequency);
             const wasSelectDisabled = selectEl.disabled;
+            let templateSaveFailed = false;
 
             saveButton.disabled = true;
             saveButton.classList.remove("is-dirty");
@@ -4660,6 +4688,7 @@ function formatDeadlineLabel(task) {
                         });
                         console.log(`[saveTaskFrequency] Updated template ${task.templateId} with new frequency`);
                     } catch (templateError) {
+                        templateSaveFailed = true;
                         console.warn(`[saveTaskFrequency] Could not update template ${task.templateId}:`, templateError);
                     }
                 }
@@ -4671,6 +4700,7 @@ function formatDeadlineLabel(task) {
                     labelEl.textContent = getFrequencyLabel(frequencyConfig.frequency);
                 }
 
+                showSavedRoutineFrequency(task, card, frequencyConfig.frequency, templateSaveFailed);
                 saveButton.textContent = "Gemt";
                 window.setTimeout(() => {
                     if (document.body.contains(saveButton)) {
@@ -11109,6 +11139,8 @@ function bindOperatingButtons() {
         // Filter event listeners
         function bindFilterControls() {
             const apply = () => {
+                const frequencyResult = document.getElementById("routineFrequencyResult");
+                if (frequencyResult) frequencyResult.hidden = true;
                 syncRoutineFilterUi();
                 renderTasks();
             };
@@ -11126,6 +11158,13 @@ function bindOperatingButtons() {
                 activeFilters.frequency = button.dataset.routineFrequency;
                 activeFilters.dueOnly = false;
                 apply();
+            });
+            document.getElementById("routineFrequencyResultOpen")?.addEventListener("click", (event) => {
+                const frequency = event.currentTarget.dataset.savedFrequency;
+                if (!frequency) return;
+                activeFilters = { category: "all", status: "all", frequency, dueOnly: false };
+                apply();
+                document.querySelector(`[data-routine-frequency="${CSS.escape(frequency)}"]`)?.focus();
             });
             document.getElementById("routinePeriodActions")?.addEventListener("click", (event) => {
                 const button = event.target.closest("[data-period-frequency]");
@@ -11255,6 +11294,8 @@ function bindOperatingButtons() {
             showRutinerLoader();
             const periodNotice = document.getElementById("routinePeriodNotice");
             if (periodNotice) periodNotice.hidden = true;
+            const frequencyResult = document.getElementById("routineFrequencyResult");
+            if (frequencyResult) frequencyResult.hidden = true;
             taskListEl.innerHTML = `<div class="loading-box">Henter dagens rutiner...</div>`;
 
             try {
@@ -11425,6 +11466,8 @@ function bindOperatingButtons() {
                 selectedDateKey = null;
                 allTasks = [];
                 alertCount = 0;
+                const frequencyResult = document.getElementById("routineFrequencyResult");
+                if (frequencyResult) frequencyResult.hidden = true;
                 activeFilters = { category: "all", status: "all", frequency: "all", dueOnly: false };
                 syncRoutineFilterUi();
                 updateTodayLabel();
