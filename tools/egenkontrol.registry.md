@@ -45,3 +45,5 @@
 ## Frekvensfilter og periodiske frister
 - Dagens rutiner bruger ét fælles frekvensfilter: Alle, daglige, ugentlige, hver 14. dag, månedlige, årlige og efter behov. Kategori og status kan stadig kombineres med frekvensen.
 - På dagens visning minder et diskret kort om synlige ugentlige, 14-dages, månedlige og årlige rutiner med en aktuel eller udløbet frist. Gruppens genvej viser kun dens frister; det almindelige frekvensvalg viser alle synlige kort i gruppen. Påmindelsen kan afvises for resten af fanens session for den pågældende bruger, lokation og dato. Ingen ekstra registrering, pushbesked eller ændring af planlægning.
+
+- Når “Gem frekvens” lykkes for kortet, genberegnes dets placering i det eksisterende filter. Hvis kortet ikke længere matcher, bliver brugeren i den aktuelle liste og får en genvej til den nye frekvens. “Vis alle” fjerner frekvens- og fristafgrænsningen, mens kategori og status bevares. Skabelonfejl vises særskilt; ingen ændring af planlægningsmotoren eller historiske registreringer.
