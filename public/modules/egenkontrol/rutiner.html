@@ -397,6 +397,14 @@ requiredBeforeEdit:
         .routine-card-history-row:first-child{border-top:0}
         .routine-due-ok{background:#eaf7ed;color:#1f6b2a}
         .routine-due-soon{background:#fff7e8;color:#7a5200}
+        .routine-frequency-buttons{display:flex;flex-wrap:wrap;gap:.45rem}
+        .routine-frequency-filters{margin-top:.7rem}
+        .routine-frequency-chip{min-height:44px;padding:.35rem .75rem;border-radius:20px;border:1px solid #64748b;background:#fff;color:#17233a;font:inherit;cursor:pointer}
+        .routine-frequency-chip[aria-pressed="true"]{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+        .routine-frequency-chip:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+        .routine-period-notice{display:flex;flex-wrap:wrap;gap:.55rem .85rem;align-items:center;margin:.75rem 0;padding:.75rem;border:1px solid #b78a34;border-radius:12px;background:#fff6dc;color:#412d0b}
+        .routine-period-notice[hidden]{display:none}
+        .routine-period-notice p{margin:.25rem 0 0}
         .routine-due-overdue{background:#fdeceb;color:#9b1c1c}
 
         .task-guide-panel{
@@ -1775,6 +1783,15 @@ requiredBeforeEdit:
                         Rutinerne viser de planlagte kontroller. I praksis holder man løbende øje og gør rent, når der er behov.
                     </div>
 
+                    <aside id="routinePeriodNotice" class="routine-period-notice" aria-labelledby="routinePeriodTitle" hidden>
+                        <div>
+                            <strong id="routinePeriodTitle">Periodiske rutiner kræver handling</strong>
+                            <p id="routinePeriodSummary" role="status"></p>
+                        </div>
+                        <div id="routinePeriodActions" class="routine-frequency-buttons"></div>
+                        <button id="routinePeriodDismiss" type="button" class="task-filter-reset">Ikke nu</button>
+                    </aside>
+
                     <div id="taskFilterSection" class="task-filter-panel">
                         <div class="task-filter-head">
                             <div class="task-filter-kicker">Filtrér visningen</div>
@@ -1805,24 +1822,23 @@ requiredBeforeEdit:
                                 </select>
                             </label>
 
-                            <label class="task-filter-field">
-                                <span>Frekvens</span>
-                                <select id="taskFrequencyFilter" class="task-filter-select">
-                                    <option value="all">Alle frekvenser</option>
-                                    <option value="daily">Daglig</option>
-                                    <option value="weekly">Ugentlig</option>
-                                    <option value="every_14_days">Hver 14. dag</option>
-                                    <option value="monthly">Månedlig</option>
-                                    <option value="yearly">Årlig</option>
-                                </select>
-                            </label>
-
                             <div class="task-filter-actions">
                                 <button id="clearFiltersBtn" class="task-filter-reset" type="button">
                                     Ryd filtre
                                 </button>
                             </div>
                         </div>
+
+                        <div id="routineFrequencyFilters" class="routine-frequency-buttons routine-frequency-filters" role="group" aria-label="Frekvens">
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="all" aria-pressed="true">Alle</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="daily" aria-pressed="false">Daglige</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="weekly" aria-pressed="false">Ugentlige</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="every_14_days" aria-pressed="false">Hver 14. dag</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="monthly" aria-pressed="false">Månedlige</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="yearly" aria-pressed="false">Årlige</button>
+                            <button type="button" class="routine-frequency-chip" data-routine-frequency="on_demand" aria-pressed="false">Efter behov</button>
+                        </div>
+                        <p id="routineFrequencyScope" class="task-filter-text" role="status" hidden>Viser kun rutiner med frist i dag eller tidligere.</p>
                     </div>
 
                     <div id="taskList" class="task-list">
@@ -3975,8 +3991,101 @@ function setLocationLabel() {
         let activeFilters = {
             category: 'all',
             status: 'all',
-            frequency: 'all'
+            frequency: 'all',
+            dueOnly: false
         };
+        const periodicReminderGroups = {
+            weekly: "ugentlige",
+            every_14_days: "14-dages",
+            monthly: "månedlige",
+            yearly: "årlige"
+        };
+        let periodNoticeRenderKey = "";
+        const dismissedPeriodNotices = new Set();
+
+        function getPeriodicRoutineDueKind(task, todayKey) {
+            if (!Object.hasOwn(periodicReminderGroups, getTaskEffectiveFrequency(task))) return "";
+            const status = getTaskStatus(task);
+            if (!["pending", "open", "active", "overdue"].includes(status)) return "";
+
+            const nextDueDay = normalizeDateKey(task.nextDueDateKey) || normalizeDateKey(task.nextDueAt);
+            const fixedDueDay = normalizeDateKey(task.deadlineAt) || normalizeDateKey(task.dueAt);
+            const dueDay = nextDueDay || fixedDueDay;
+            const lastDay = normalizeDateKey(task.lastEntryAt) || normalizeDateKey(task.completedAt);
+            if (dueDay) {
+                if (dueDay > todayKey) return "";
+                // Do not remind for a fixed deadline that has already been handled.
+                const fixedDeadline = parseDateValue(task.deadlineAt) || parseDateValue(task.dueAt);
+                const entryAt = parseDateValue(task.lastEntryAt) || parseDateValue(task.completedAt);
+                const handled = fixedDeadline && entryAt && entryAt >= fixedDeadline;
+                if (!nextDueDay && (handled || (lastDay && lastDay >= dueDay && status !== "overdue"))) return "";
+                return dueDay === todayKey ? "today" : "overdue";
+            }
+            if (status === "overdue" || task.dueStatus === "overdue") return "overdue";
+            const scheduledDay = normalizeDateKey(task.dateKey);
+            return scheduledDay === todayKey && !lastDay && !Number(task.entryCount || 0) ? "today" : "";
+        }
+
+        function getPeriodicReminderCounts(tasks, todayKey) {
+            const counts = {};
+            for (const task of tasks) {
+                const due = getPeriodicRoutineDueKind(task, todayKey);
+                if (!due) continue;
+                const frequency = getTaskEffectiveFrequency(task);
+                counts[frequency] ||= { today: 0, overdue: 0 };
+                counts[frequency][due]++;
+            }
+            return counts;
+        }
+
+        function getPeriodNoticeKey() {
+            if (!window.currentUser?.uid || !SETTINGS.companyId || !SETTINGS.locationId) return "";
+            return JSON.stringify([window.currentUser.uid, SETTINGS.companyId, SETTINGS.locationId, getTodayKeyDK()]);
+        }
+
+        function updatePeriodNotice() {
+            const notice = document.getElementById("routinePeriodNotice");
+            if (!notice) return;
+            const key = getPeriodNoticeKey();
+            const today = getTodayKeyDK();
+            let dismissed = dismissedPeriodNotices.has(key);
+            try { dismissed ||= sessionStorage.getItem("mk-routine-period:" + key) === "1"; } catch {}
+            const canShow = key && getTodayKey() === today && !dismissed &&
+                !operatingState.isClosed && !operatingState.isVacation;
+            const counts = canShow ? getPeriodicReminderCounts(getVisibleDailyTasks(), today) : {};
+            const groups = Object.keys(periodicReminderGroups).filter(f => counts[f]);
+            notice.hidden = !groups.length;
+            const renderKey = JSON.stringify([key, groups.map(f => [f, counts[f]])]);
+            if (periodNoticeRenderKey === renderKey) return;
+            periodNoticeRenderKey = renderKey;
+            const todayCount = groups.reduce((n, f) => n + counts[f].today, 0);
+            const overdueCount = groups.reduce((n, f) => n + counts[f].overdue, 0);
+            document.getElementById("routinePeriodSummary").textContent = [
+                todayCount ? `${todayCount} med frist i dag` : "",
+                overdueCount ? `${overdueCount} gået over tid` : ""
+            ].filter(Boolean).join(" · ");
+            const buttons = groups.map(f => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "routine-frequency-chip";
+                button.dataset.periodFrequency = f;
+                button.textContent = `Vis ${periodicReminderGroups[f]} (${counts[f].today + counts[f].overdue})`;
+                return button;
+            });
+            document.getElementById("routinePeriodActions").replaceChildren(...buttons);
+        }
+
+        function syncRoutineFilterUi() {
+            const category = document.getElementById("taskCategoryFilter");
+            const status = document.getElementById("taskStatusFilter");
+            if (category) category.value = activeFilters.category;
+            if (status) status.value = activeFilters.status;
+            document.querySelectorAll("[data-routine-frequency]").forEach(button => {
+                button.setAttribute("aria-pressed", String(button.dataset.routineFrequency === activeFilters.frequency));
+            });
+            const scope = document.getElementById("routineFrequencyScope");
+            if (scope) scope.hidden = !activeFilters.dueOnly;
+        }
 
         function matchesFilter(task) {
             // Category filter
@@ -4005,6 +4114,7 @@ function setLocationLabel() {
                 if (taskFrequency !== activeFilters.frequency) return false;
             }
 
+            if (activeFilters.dueOnly && !getPeriodicRoutineDueKind(task, getTodayKey())) return false;
             return true;
         }
 
@@ -4119,6 +4229,7 @@ function setLocationLabel() {
             }
 
             updateRiskCompliancePanel();
+            updatePeriodNotice();
         }
 
         function bindOverviewNavigation() {
@@ -4127,7 +4238,8 @@ function setLocationLabel() {
 
             const handleNavigation = (action) => {
                 if (action === "hidden-periodic") {
-                    activeFilters = { category: 'all', status: 'all', frequency: 'all' };
+                    activeFilters = { category: 'all', status: 'all', frequency: 'all', dueOnly: false };
+                    syncRoutineFilterUi();
                     renderTasks();
                     taskListEl?.scrollIntoView({ behavior: "smooth", block: "start" });
                     return;
@@ -4372,8 +4484,10 @@ function formatDeadlineLabel(task) {
         }
 
         function normalizeFrequencyValue(frequency) {
-            const value = String(frequency || "daily").toLowerCase();
-            return value === "annual" ? "yearly" : (value || "daily");
+            const value = String(frequency || "daily").trim().toLowerCase();
+            if (value === "annual") return "yearly";
+            if (value === "biweekly" || value === "every_14_day") return "every_14_days";
+            return value || "daily";
         }
 
         function getTaskEffectiveFrequency(task) {
@@ -4389,7 +4503,7 @@ function formatDeadlineLabel(task) {
 
             // 2. Brug scheduleConfig hvis den findes
             if (task.scheduleConfig && task.scheduleConfig.recurrenceMode === 'every_n_days') {
-                const value = task.scheduleConfig.recurrenceValue;
+                const value = Number(task.scheduleConfig.recurrenceValue);
                 if (value === 1) return 'daily';
                 if (value === 7) return 'weekly';
                 if (value === 14) return 'every_14_days';
@@ -4398,7 +4512,7 @@ function formatDeadlineLabel(task) {
             }
 
             // 3. Brug frequencyDays / interval_days
-            const days = task.frequencyDays || task.interval_days;
+            const days = Number(task.frequencyDays || task.interval_days);
             if (days) {
                 if (days === 1) return 'daily';
                 if (days === 7) return 'weekly';
@@ -4407,7 +4521,9 @@ function formatDeadlineLabel(task) {
                 if (days === 365) return 'yearly';
             }
 
-            // 4. Fallback til daily
+            // 4. Direct legacy frequency type (interval_days is handled above).
+            const legacy = normalizeFrequencyValue(task.frequencyType);
+            if (["daily", "weekly", "every_14_days", "monthly", "yearly", "on_demand"].includes(legacy)) return legacy;
             return 'daily';
         }
 
@@ -5479,6 +5595,15 @@ function generateFryerControlText({
             if (!openTasks.length) {
                 console.log("[renderTasks] NO OPEN TASKS - showing empty state");
                 
+                if (activeFilters.frequency !== "all" || activeFilters.category !== "all" || activeFilters.status !== "all") {
+                    renderEmptyState(
+                        activeFilters.dueOnly ? "Der er ingen flere frister i denne gruppe." : "Prøv et andet filter, eller vælg Ryd filtre.",
+                        activeFilters.dueOnly ? "Ingen rutiner at håndtere" : "Ingen rutiner i dette filter"
+                    );
+                    updateKpis();
+                    return;
+                }
+
                 // Show debug box if we have task_instances but they were filtered away
                 if (allTasks.length > 0) {
                     const debugHtml = `
@@ -10983,45 +11108,47 @@ function bindOperatingButtons() {
 
         // Filter event listeners
         function bindFilterControls() {
-            const categoryFilter = document.getElementById("taskCategoryFilter");
-            const statusFilter = document.getElementById("taskStatusFilter");
-            const frequencyFilter = document.getElementById("taskFrequencyFilter");
-            const clearFiltersBtn = document.getElementById("clearFiltersBtn");
-
-            if (categoryFilter) {
-                categoryFilter.addEventListener("change", (e) => {
-                    activeFilters.category = e.target.value;
-                    renderTasks();
-                    updateKpis();
-                });
-            }
-
-            if (statusFilter) {
-                statusFilter.addEventListener("change", (e) => {
-                    activeFilters.status = e.target.value;
-                    renderTasks();
-                    updateKpis();
-                });
-            }
-
-            if (frequencyFilter) {
-                frequencyFilter.addEventListener("change", (e) => {
-                    activeFilters.frequency = e.target.value;
-                    renderTasks();
-                    updateKpis();
-                });
-            }
-
-            if (clearFiltersBtn) {
-                clearFiltersBtn.addEventListener("click", () => {
-                    activeFilters = { category: 'all', status: 'all', frequency: 'all' };
-                    if (categoryFilter) categoryFilter.value = 'all';
-                    if (statusFilter) statusFilter.value = 'all';
-                    if (frequencyFilter) frequencyFilter.value = 'all';
-                    renderTasks();
-                    updateKpis();
-                });
-            }
+            const apply = () => {
+                syncRoutineFilterUi();
+                renderTasks();
+            };
+            document.getElementById("taskCategoryFilter")?.addEventListener("change", (event) => {
+                activeFilters.category = event.target.value;
+                apply();
+            });
+            document.getElementById("taskStatusFilter")?.addEventListener("change", (event) => {
+                activeFilters.status = event.target.value;
+                apply();
+            });
+            document.getElementById("routineFrequencyFilters")?.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-routine-frequency]");
+                if (!button) return;
+                activeFilters.frequency = button.dataset.routineFrequency;
+                activeFilters.dueOnly = false;
+                apply();
+            });
+            document.getElementById("routinePeriodActions")?.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-period-frequency]");
+                if (!button) return;
+                const frequency = button.dataset.periodFrequency;
+                activeFilters = { category: "all", status: "all", frequency, dueOnly: true };
+                apply();
+                const chip = document.querySelector(`[data-routine-frequency="${CSS.escape(frequency)}"]`);
+                chip?.focus();
+            });
+            document.getElementById("routinePeriodDismiss")?.addEventListener("click", () => {
+                const key = getPeriodNoticeKey();
+                if (key) {
+                    dismissedPeriodNotices.add(key);
+                    try { sessionStorage.setItem("mk-routine-period:" + key, "1"); } catch {}
+                }
+                updatePeriodNotice();
+                document.querySelector('[data-routine-frequency][aria-pressed="true"]')?.focus();
+            });
+            document.getElementById("clearFiltersBtn")?.addEventListener("click", () => {
+                activeFilters = { category: "all", status: "all", frequency: "all", dueOnly: false };
+                apply();
+            });
         }
 
         // Regenerate templates button
@@ -11126,6 +11253,8 @@ function bindOperatingButtons() {
         async function loadPageData() {
             debugLog("[loadPageData] START");
             showRutinerLoader();
+            const periodNotice = document.getElementById("routinePeriodNotice");
+            if (periodNotice) periodNotice.hidden = true;
             taskListEl.innerHTML = `<div class="loading-box">Henter dagens rutiner...</div>`;
 
             try {
@@ -11296,6 +11425,8 @@ function bindOperatingButtons() {
                 selectedDateKey = null;
                 allTasks = [];
                 alertCount = 0;
+                activeFilters = { category: "all", status: "all", frequency: "all", dueOnly: false };
+                syncRoutineFilterUi();
                 updateTodayLabel();
                 updateKpis();
 
