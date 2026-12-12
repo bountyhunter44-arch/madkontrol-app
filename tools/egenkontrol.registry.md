@@ -40,3 +40,8 @@
   (`#reportCategoryFilter`), equipment filter, pagination (25/50/100), filter-summary, print-per-category
   (`printCurrentReportSelection()` + `@media print`). Authority blocks tagged `data-report-category`.
 - `getAuthorityEntries()` uses the SAME report-category + equipment filter as the entries list.
+
+
+## Fristoverskridelser i rutinehistorik
+- Ved registrering gemmer den eksisterende rutinefunktion den oprindelige frist i `task_entries.deadlineAt` før næste frist beregnes. For periodiske rutiner er fristen en lokal dato; faste tidsfrister sammenlignes som tidspunkter. `deadlineMissed` markerer fristoverskridelsen, og `completedLate` betyder, at en faktisk, godkendt udførelse blev registreret efter fristen.
+- Rutinehistorikken og rapporten viser “Gået over tid · korrigeret” for udført efter fristen. En afvigende måling eller “ikke relevant” markeres ikke som korrigeret. Den oprindelige hændelse og eventuelle åbne afvigelser ændres ikke. Ingen tilbagefyldning af historiske data.
