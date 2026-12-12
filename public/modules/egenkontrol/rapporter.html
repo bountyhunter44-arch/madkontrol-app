@@ -1038,7 +1038,8 @@
     }
 
     function isEntryDocumentedAsOverdue(e) {
-        return e?.actionType === "auto_overdue" || e?.status === "overdue" || e?.completedLate === true;
+        return e?.actionType === "auto_overdue" || e?.status === "overdue" ||
+            e?.deadlineMissed === true || e?.completedLate === true;
     }
 
     function getEntryStatusText(e) {
@@ -1104,14 +1105,19 @@
 
     function getEntryStatusLabel(e) {
         if (e?.actionType === "auto_overdue") return "Gået over tid";
-        if (e?.completedLate === true && getReportEntryStatus(e) === "completed") return "Fuldført for sent";
-        return formatStatusLabel(getReportEntryStatus(e));
+        if (e?.completedLate === true && isCompletedReportEntry(e)) return "Gået over tid · korrigeret";
+        const status = getReportEntryStatus(e);
+        if (e?.deadlineMissed === true && status !== "overdue") {
+            return "Gået over tid · " + formatStatusLabel(status);
+        }
+        return formatStatusLabel(status);
     }
 
     function getEntryStatusClass(e) {
         if (e?.actionType === "auto_overdue") return "status-critical";
-        if (e?.completedLate === true && getReportEntryStatus(e) === "completed") return "status-warning";
-        return getStatusClass(getReportEntryStatus(e));
+        if (e?.completedLate === true && isCompletedReportEntry(e)) return "status-warning";
+        const statusClass = getStatusClass(getReportEntryStatus(e));
+        return e?.deadlineMissed === true && statusClass !== "status-critical" ? "status-warning" : statusClass;
     }
 
     function getMeasurementLabel(e) {
@@ -2152,11 +2158,12 @@
     function formatDeadlineMeta(entry) {
         if (!entry?.deadlineAt) return "";
 
-        const deadlineLabel = formatDateTime(entry.deadlineAt);
+        const day = typeof entry.deadlineAt === "string"
+            && /^(\d{4})-(\d{2})-(\d{2})$/.exec(entry.deadlineAt);
+        const deadlineLabel = day ? `${day[3]}.${day[2]}.${day[1]}` : formatDateTime(entry.deadlineAt);
         if (!deadlineLabel || deadlineLabel === "—") return "";
 
-        if (entry?.actionType === "auto_overdue") return `Frist overskredet: ${deadlineLabel}`;
-        if (entry?.completedLate === true) return `Fuldført efter frist: ${deadlineLabel}`;
+        if (isEntryDocumentedAsOverdue(entry)) return `Overskredet frist: ${deadlineLabel}`;
         return `Frist: ${deadlineLabel}`;
     }
 
