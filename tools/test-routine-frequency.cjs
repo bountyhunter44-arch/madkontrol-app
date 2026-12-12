@@ -1,22 +1,31 @@
 const fs=require("node:fs"),path=require("node:path");
-function run(source) {
+async function run(source) {
  const pick=(n)=>{let r=new RegExp('^([ \\t]*)((?:async )?function '+n+'\\([^\\n]*\\) \\{[\\s\\S]*?)^\\1\\}','m').exec(source); if (!r) throw Error(n); return r[2]+'\n}';};
  const declarations=source.slice(source.indexOf('        let activeFilters'),source.indexOf('        function getPeriodicRoutineDueKind'));
- const names=['normalizeFrequencyValue','getTaskEffectiveFrequency','getTaskStatus','parseDateValue','normalizeDateKey','getDateKey','getDateKeyFormatter','getPeriodicRoutineDueKind','getPeriodicReminderCounts','matchesFilter','getPeriodNoticeKey','updatePeriodNotice','syncRoutineFilterUi','bindFilterControls'];
+ const names=['normalizeFrequencyValue','getTaskEffectiveFrequency','getTaskStatus','parseDateValue','normalizeDateKey','getDateKey','getDateKeyFormatter','getPeriodicRoutineDueKind','getPeriodicReminderCounts','matchesFilter','getPeriodNoticeKey','updatePeriodNotice','syncRoutineFilterUi','bindFilterControls','showSavedRoutineFrequency','saveTaskFrequency','syncFrequencySaveState','getFrequencyConfig','getFrequencyLabel'];
  const stub=String.raw`
  const storage=new Map(),sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
- const SETTINGS={companyId:"synthetic",locationId:"kitchen"},window={currentUser:{uid:"tester"}};
+ const SETTINGS={companyId:"synthetic",locationId:"kitchen"},window={currentUser:{uid:"tester"},setTimeout:()=>{}};
  const operatingState={isClosed:false,isVacation:false},CSS={escape:s=>s};
  const dk="2026-12-13";let day=dk,items=[],paints=0,focused="";
  const getTodayKey=()=>day,getTodayKeyDK=()=>dk,getVisibleDailyTasks=()=>items,renderTasks=()=>paints++;
  const create=()=>({dataset:{},hidden:true,textContent:"",value:"",attrs:{},events:{},children:[],
  setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this.events[k]=v},replaceChildren(...e){this.children=e},
  focus(){focused=this.dataset.routineFrequency||"focused"}});
- const ids=Object.fromEntries(["routinePeriodNotice","routinePeriodSummary","routinePeriodActions","routinePeriodDismiss","taskCategoryFilter","taskStatusFilter","routineFrequencyFilters","routineFrequencyScope","clearFiltersBtn"].map(x=>[x,create()]));
+ const ids=Object.fromEntries(["routinePeriodNotice","routinePeriodSummary","routinePeriodActions","routinePeriodDismiss","taskCategoryFilter","taskStatusFilter","routineFrequencyFilters","routineFrequencyScope","clearFiltersBtn","routineFrequencyResult","routineFrequencyResultText","routineFrequencyResultOpen"].map(x=>[x,create()]));
  const chips=["all","daily","weekly","monthly","yearly","every_14_days","on_demand"].map(x=>Object.assign(create(),{dataset:{routineFrequency:x}}));
- const document={getElementById:x=>ids[x],querySelectorAll:()=>chips,createElement:create,querySelector(q){return chips.find(c=>q.includes('="'+c.dataset.routineFrequency+'"'))||chips.find(c=>c.attrs["aria-pressed"]==="true");}};
+ const task={id:"t1",templateId:"template1",frequency:"weekly",status:"active"};const allTasks=[task];
+ const pending=Object.assign(create(),{value:"monthly",dataset:{instanceId:"t1",originalValue:"weekly"},disabled:false});
+ const save=Object.assign(create(),{textContent:"Gem frekvens",classList:{toggle(){},remove(){}}});const label=create();
+ const card={isConnected:true,hidden:false,querySelector(q){return q.startsWith("select")?pending:q.startsWith("button")?save:label;}};
+ pending.closest=()=>card;
+ const db={},doc=(db,collection,id)=>collection,created=[],warnings=[],errs=[];let fail="";
+ const createAuditUpdateFields=()=>({}), updateKpis=()=>{};
+ const updateDoc=async(ref,patch)=>{if(ref===fail) throw Error("not saved");created.push({ref,patch});};
+ const alert=x=>errs.push(x),console={log(){},warn(...x){warnings.push(x)},error(){}};
+ const document={body:{contains:()=>true},getElementById:x=>ids[x],querySelectorAll:()=>chips,createElement:create,querySelector(q){if(q.startsWith(".task-item"))return card;return chips.find(c=>q.includes('="'+c.dataset.routineFrequency+'"'))||chips.find(c=>c.attrs["aria-pressed"]==="true");}};
  `;
- const bridge=new Function(stub+declarations+names.map(pick).join('\n')+'\nreturn {getPeriodicRoutineDueKind,getTaskEffectiveFrequency,getPeriodicReminderCounts,matchesFilter,updatePeriodNotice,bindFilterControls,ids,chips,operatingState,window,SETTINGS,setDay:x=>day=x,setItems:x=>items=x,focus:()=>focused};')();
+ const bridge=new Function(stub+declarations+names.map(pick).join('\n')+'\nreturn {getPeriodicRoutineDueKind,getTaskEffectiveFrequency,getPeriodicReminderCounts,matchesFilter,updatePeriodNotice,bindFilterControls,saveTaskFrequency,ids,chips,operatingState,window,SETTINGS,setDay:x=>day=x,setItems:x=>items=x,focus:()=>focused, card, task, pending, label, created, warnings, errs, failWith:x=>fail=x};')();
  const {ids,chips}=bridge, date="2026-12-13", old="2026-12-12", tomorrow="2026-12-14";
  const due=(extra={})=>({frequency:"weekly",status:"active",nextDueDateKey:date,...extra});
  const d=t=>bridge.getPeriodicRoutineDueKind(t,date);
@@ -45,6 +54,29 @@ function run(source) {
  bridge.updatePeriodNotice();ids.routinePeriodDismiss.events.click();eq(ids.routinePeriodNotice.hidden,true);bridge.updatePeriodNotice();eq(ids.routinePeriodNotice.hidden,true);
  bridge.SETTINGS.locationId="other kitchen";bridge.updatePeriodNotice();eq(ids.routinePeriodNotice.hidden,false);
  eq(source.includes('getPeriodicReminderCounts(getVisibleDailyTasks(), today)'),true);eq(source.includes('id="taskFrequencyFilter"'),false);
+
+ const {task,card,pending,label,created,errs}=bridge;
+ ids.routineFrequencyFilters.events.click({target:{closest:()=>chips[2]}});
+ eq(bridge.matchesFilter(task),true);
+ bridge.failWith("task_instances");
+ await bridge.saveTaskFrequency("t1");
+ eq(task.frequency,"weekly");eq(card.hidden,false);eq(created.length,0);eq(errs[0],"not saved");
+ bridge.failWith("");
+ await bridge.saveTaskFrequency("t1");
+ eq(task.frequency,"monthly");eq(task.interval_days,30);eq(created.length,2);
+ eq(created[0].ref,"task_instances");eq(created[1].ref,"task_templates");eq(created[1].patch.frequency,"monthly");
+ eq(pending.dataset.originalValue,"monthly");eq(label.textContent,"Månedlig");
+ eq(bridge.matchesFilter(task),false);eq(card.hidden,true);eq(ids.routineFrequencyResult.hidden,false);
+ eq(ids.routineFrequencyResultOpen.dataset.savedFrequency,"monthly");
+ ids.routineFrequencyResultOpen.events.click({currentTarget:ids.routineFrequencyResultOpen});
+ eq(bridge.matchesFilter(task),true);eq(chips[3].attrs["aria-pressed"],"true");eq(bridge.focus(),"monthly");
+ pending.value="yearly";bridge.failWith("task_templates");await bridge.saveTaskFrequency("t1");
+ eq(task.frequency,"yearly");eq(bridge.warnings.length,1);eq(ids.routineFrequencyResultText.textContent.includes("skabelonen kunne ikke opdateres"),true);
+
+ eq(source.includes('data-routine-frequency="all" aria-pressed="true">Vis alle</button>'),true);
+ ids.routineFrequencyFilters.events.click({target:{closest:()=>chips[0]}});
+ eq(chips[0].attrs["aria-pressed"],"true");eq(bridge.matchesFilter(task),true);eq(bridge.matchesFilter(list[0]),true);
+ eq(ids.routineFrequencyScope.hidden,true);
  return count;
 }
-console.log(run(fs.readFileSync(path.join(__dirname,"..","public","modules","egenkontrol","rutiner.html"),"utf8"))+" checks passed");
+run(fs.readFileSync(path.join(__dirname,"..","public","modules","egenkontrol","rutiner.html"),"utf8")).then(count=>console.log(count+" checks passed"),error=>{console.error(error);process.exitCode=1;});
