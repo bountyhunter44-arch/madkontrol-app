@@ -40,3 +40,8 @@
   (`#reportCategoryFilter`), equipment filter, pagination (25/50/100), filter-summary, print-per-category
   (`printCurrentReportSelection()` + `@media print`). Authority blocks tagged `data-report-category`.
 - `getAuthorityEntries()` uses the SAME report-category + equipment filter as the entries list.
+
+
+## Frekvensfilter og periodiske frister
+- Dagens rutiner bruger ét fælles frekvensfilter: Alle, daglige, ugentlige, hver 14. dag, månedlige, årlige og efter behov. Kategori og status kan stadig kombineres med frekvensen.
+- På dagens visning minder et diskret kort om synlige ugentlige, 14-dages, månedlige og årlige rutiner med en aktuel eller udløbet frist. Gruppens genvej viser kun dens frister; det almindelige frekvensvalg viser alle synlige kort i gruppen. Påmindelsen kan afvises for resten af fanens session for den pågældende bruger, lokation og dato. Ingen ekstra registrering, pushbesked eller ændring af planlægning.
