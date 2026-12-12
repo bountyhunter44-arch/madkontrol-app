@@ -5100,6 +5100,16 @@ function formatDeadlineLabel(task) {
         }
 
         function getEntryActionText(entry = {}) {
+            const detail = getEntryActionDetail(entry);
+            if (entry.actionType === "auto_overdue") return detail;
+            if (entry.completedLate === true && ["completed", "documented"].includes(entry.status)) {
+                return "Gået over tid · korrigeret: " + detail;
+            }
+            if (entry.deadlineMissed === true) return "Gået over tid · " + detail;
+            return detail;
+        }
+
+        function getEntryActionDetail(entry = {}) {
             const measurement = getEntryMeasurementText(entry);
             if (measurement) {
                 const label = String(entry.routineType || entry.title || "").toLowerCase().includes("temperatur")
@@ -8356,6 +8366,33 @@ const buildFryerRoutineCompletionEntry = () => {
             return ref.id;
         }
 
+        function getRoutineDeadlineAudit(task, savedAt, entryStatus) {
+            // Permanent routines have a calendar-day deadline. Read it before save
+            // advances the card to its next cycle; do not infer lateness from dateKey.
+            const recurring = isPermanentRoutinePocTask(task);
+            if (recurring && getRoutineFrequencyDays(task) === null) {
+                return { deadlineAt: "", deadlineMissed: false, completedLate: false };
+            }
+
+            const plannedDay = recurring
+                ? normalizeDateKey(task.nextDueDateKey) || normalizeDateKey(task.nextDueAt)
+                : "";
+            const rawDeadline = task.deadlineAt || task.dueAt;
+            const dateOnly = typeof rawDeadline === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDeadline)
+                ? rawDeadline : "";
+            const deadline = parseDateValue(rawDeadline);
+            const day = plannedDay || dateOnly;
+            const deadlineMissed = day ? day < getDateKey(savedAt)
+                : deadline ? deadline.getTime() < savedAt.getTime()
+                : getTaskStatus(task) === "overdue" || (recurring === true && task.dueStatus === "overdue");
+            const completed = entryStatus === "completed" || entryStatus === "documented";
+            return {
+                deadlineAt: day || deadline?.toISOString() || "",
+                deadlineMissed,
+                completedLate: deadlineMissed && completed
+            };
+        }
+
         async function saveTask(task, actionType = "save", runContext = null) {
             if ((operatingState.isClosed || operatingState.isVacation) && !userIsResponsible()) {
                 throw new Error("Kan ikke gemme normale rutiner når lukket eller ferie er aktiv.");
@@ -8370,9 +8407,11 @@ const buildFryerRoutineCompletionEntry = () => {
             const taskInstanceRef = doc(db, "task_instances", task.id);
             const activeUntilDateKey = normalizeDateKey(task.activeUntilDateKey) || addDateKeyDays(dateKey, 7);
             const savedAt = new Date();
+            const deadlineAudit = getRoutineDeadlineAudit(task, savedAt, entryStatus);
             const dueUpdate = buildTaskDueUpdateAfterEntry(task, savedAt);
             const lastEntrySummary = getEntryActionText({
                 ...entryData,
+                ...deadlineAudit,
                 status: entryStatus,
                 title: task.title || "",
                 routineType: task.routineType || task.category || task.type || getTaskType(task) || "",
@@ -8450,9 +8489,8 @@ const buildFryerRoutineCompletionEntry = () => {
                 comment: note,
                 completedBy: SETTINGS.createdBy,
                 completedByName: SETTINGS.employeeName,
-                completedLate: task.status === "overdue",
+                ...deadlineAudit,
                 overdueLogged: task.status === "overdue",
-                deadlineAt: task.deadlineAt || "",
                 ...entryAuditFields // Add full audit contract (created, completed, updated)
             });
 
