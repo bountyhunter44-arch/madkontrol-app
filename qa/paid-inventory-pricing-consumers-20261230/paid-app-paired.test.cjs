@@ -3,7 +3,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8273');
 const {initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing'),firebase=require('firebase/firestore');
 const {readPaidInventoryForModule,createInventoryProjectionTransport,moduleKey}=require('./paid-inventory-projection.cjs');
-const {getPaidInventoryCostProjection,readGrantId,currentPriceId}=require('../paid-inventory-projection-20261230/functions/lib/services/inventoryCostProjection.service');
+const projectionRoot=process.env.LAGER_PROJECTION_LIB;if(!projectionRoot)throw Error('Explicit paired native projection source build required');
+const {getPaidInventoryCostProjection,readGrantId,currentPriceId}=require(require('node:path').resolve(projectionRoot,'services/inventoryCostProjection.service'));
 const co='fake-company',loc='fake-location',uid='fake-employee',ctx={sourceProject:'madkontrollen',serviceAccount:'fake-app@fictional-app.iam.gserviceaccount.com'};
 const auth={uid,token:{email:'fictional@example.invalid'}};
 const sApp=initializeApp({projectId:'demo-pricing-source'},'pricing-source'),tApp=initializeApp({projectId:'demo-pricing-target'},'pricing-target'),src=getFirestore(sApp),tgt=getFirestore(tApp);
@@ -12,7 +13,7 @@ const request=consumer=>({companyId:co,locationId:loc,consumer,itemIds:['tomato'
 const need=code=>error=>error.code===code;
 (async()=>{let rules;try{
  const {quotePaidRecipe,quotePaidMenu}=await import('./paid-stock-pricing.mjs');
- rules=await initializeTestEnvironment({projectId:'demo-pricing-source',firestore:{host:'127.0.0.1',port:8273,rules:fs.readFileSync('../mk-guided-demo-103-20261229/firestore-active.rules','utf8')}});
+ rules=await initializeTestEnvironment({projectId:'demo-pricing-source',firestore:{host:'127.0.0.1',port:8273,rules:fs.readFileSync(process.env.MADKONTROLLEN_RULES_FILE,'utf8')}});
  await src.collection('users').doc(uid).set({uid,status:'active',companyId:'other-job',role:'employee'});
  await sourceCo.set({ownerKind:'real_owner',accessStatus:'active'});await sourceCo.collection('locations').doc(loc).set({});
  await member.set({uid,userId:uid,companyId:co,organizationId:co,role:'employee',status:'active',locationIds:[loc],ownerKind:'real_owner'});
