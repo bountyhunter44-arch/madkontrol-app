@@ -13164,3 +13164,6 @@ async function fetchCvrData(cvr) {
     req.end();
   });
 }
+
+// Private paid native workspace candidate; source/target IAM and live overlay separately gated.
+exports.paidRecipeWorkspaceV1 = require('./modules/integrations/paid-recipe-callable.cjs').makePaidRecipeWorkspaceCallable({db,FieldValue,onCall,HttpsError});

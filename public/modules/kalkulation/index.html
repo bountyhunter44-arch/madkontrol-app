@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-paid-consumer="kalkulation">
 <head>
     <title>Opskriftskalkulation | Madkontrollen Pro</title>
 
@@ -51,9 +51,9 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="/modules/kalkulation/index.html" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>if(new URLSearchParams(location.search).get('forbundet')!=='1'){{const t=document.createElement('template');t.innerHTML="<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">";document.head.append(t.content);}{const t=document.createElement('template');t.innerHTML="<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>";document.head.append(t.content);}{const t=document.createElement('template');t.innerHTML="<link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap\" rel=\"stylesheet\">";document.head.append(t.content);}}</script>
+  
+  
 
   <link rel="stylesheet" href="/css/style.css">
 
@@ -343,6 +343,8 @@
       }
     }
   </style>
+<script>if(new URLSearchParams(location.search).get('forbundet')==='1')document.documentElement.classList.add('paid-connected');</script>
+<link rel="stylesheet" href="/modules/paid/paid-module.css">
 </head>
 <body>
   <div id="headerMount"></div>
@@ -356,7 +358,7 @@
           <div class="hero-saas">
             <div class="hero-saas-content">
               <div class="eyebrow">Kalkulation • Opskrifter • Foodcost</div>
-              <h1 class="hero-title">Opskriftskalkulation</h1>
+              <h1 class="hero-title">Opskriftskalkulation</h1><a class="btn btn-secondary legacy-connected-link" href="?forbundet=1">Forbundet arbejdsområde</a>
               <p class="hero-text">
                 Beregn kostpris på opskrifter, se ingrediensforbrug og få et klart overblik over foodcost.
                 Denne side er fundamentet for menupriser, dækningsbidrag og stærkere drift i Madkontrollen Pro.
@@ -474,6 +476,8 @@
 
   <script type="module">
     import { loadLayout } from "/core/layout.js";
+
+if(new URLSearchParams(location.search).get('forbundet')!=='1'){
 
     await loadLayout();
 
@@ -828,6 +832,9 @@
     renderRecipeList();
     renderRecipeDetails();
     updateKpis();
-  </script>
+  
+}
+</script>
+<script type="module" src="/modules/paid/paid-module-entry.mjs"></script>
 </body>
 </html>

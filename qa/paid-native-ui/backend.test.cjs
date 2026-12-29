@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),{api,seed,scope,auth,source,subscription,purchase,release}=require('./fixture-server.cjs');
+const call=(consumer,operation,extra={},actor=auth,t)=>api({operation,...scope,consumer,...extra},actor,t);
+const rec={id:'recipe-test',name:'Tomatsuppe',category:'Suppe',description:'Enkel opskrift',yieldPortions:2,ingredients:[{ingredientId:'ingredient-test',name:'Tomat',inventoryItemId:'tomato',quantity:50,unit:'g'}]};
+(async()=>{try{
+ const original=await seed();
+ let x=await call('opskrifter','load');assert.equal(x.recipes.length,0);assert(x.canEdit);assert(x.inventoryConnected);
+ const catalog=await call('opskrifter','catalog',{cursor:null});assert.equal(catalog.items[0].itemId,'tomato');assert.equal(catalog.items[0].availableBase,1000);
+ const save={eventId:'event-recipe1',expectedVersion:0,value:rec};let r=await call('opskrifter','saveRecipe',save);assert(r.saved);
+ let retry=await call('opskrifter','saveRecipe',save,auth,async()=>{throw Error('must not need target for already verified event');});assert(retry.duplicate);
+ await assert.rejects(call('opskrifter','saveRecipe',{...save,value:{...rec,name:'Different'}}),{code:'already-exists'});
+ await assert.rejects(call('opskrifter','saveRecipe',{eventId:'wrong',expectedVersion:0,value:rec}),{code:'aborted'});
+ await assert.rejects(call('opskrifter','saveRecipe',{eventId:'foreign',expectedVersion:0,value:{...rec,id:'foreign',ingredients:[{...rec.ingredients[0],inventoryItemId:'foreign'}]}}),{code:'not-found'});
+ await assert.rejects(call('opskrifter','saveRecipe',{eventId:'readonly',expectedVersion:1,value:rec},{uid:'employee-ui',token:{}}),{code:'permission-denied'});
+ let projection=await call('kalkulation','projection',{itemIds:['tomato']});assert.equal(projection.items[0].price.receiptId,original);assert.equal(projection.items[0].price.netMinor,2000);
+ await call('menuplaner','saveMenu',{eventId:'event-menu1',expectedVersion:0,value:{id:'menu1',name:'Menu',dishes:[{recipeId:rec.id,portions:6}]}});
+ assert.equal((await call('menuplaner','load')).menus[0].dishes[0].recipeId,rec.id);
+ await purchase('doc-unpriced',100,0,false);assert.equal((await call('kalkulation','projection',{itemIds:['tomato']})).items[0].price,null);
+ await subscription(['recipes']);assert.equal((await call('opskrifter','load')).inventoryConnected,false);
+ await assert.rejects(call('opskrifter','catalog',{cursor:null}),{code:'permission-denied'});await assert.rejects(call('kalkulation','load'),{code:'permission-denied'});
+ const unbound={...rec,id:'standalone',ingredients:[{...rec.ingredients[0],inventoryItemId:null}]};await call('opskrifter','saveRecipe',{eventId:'standalone-event',expectedVersion:0,value:unbound});
+ await assert.rejects(api({operation:'load',companyId:'foreign',locationId:scope.locationId,consumer:'opskrifter'}),{code:'permission-denied'});
+ console.log('PASS actual paid workspace source + native Lager catalog/receipt projection: purchase proof, versioned recipe, canonical bindings, no duplicate, readonly/foreign/entitlement denial, menu, later price invalidation; standalone recipe remains available without Lager.');
+}finally{await release();}})().catch(e=>{console.error(e);process.exitCode=1;});

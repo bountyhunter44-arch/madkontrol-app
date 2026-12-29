@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-paid-consumer="menuplaner">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -53,6 +53,8 @@
       .menu-actions .btn,.menu-toolbar-right .btn,.menu-field,.menu-select{width:100%;}
     }
   </style>
+<script>if(new URLSearchParams(location.search).get('forbundet')==='1')document.documentElement.classList.add('paid-connected');</script>
+<link rel="stylesheet" href="/modules/paid/paid-module.css">
 </head>
 <body>
   <div id="headerMount"></div>
@@ -72,7 +74,7 @@
               </p>
             </div>
             <div class="menu-actions">
-              <button class="btn btn-primary" id="createDishBtn" type="button">Opret ret</button>
+              <button class="btn btn-primary" id="createDishBtn" type="button">Opret ret</button><a class="btn btn-secondary" href="?forbundet=1">Forbundet arbejdsområde</a>
               <a class="btn btn-secondary" href="/modules/menu/recipes.html">Opskrifter</a>
             </div>
           </header>
@@ -112,6 +114,8 @@
   <script type="module">
     import { loadLayout } from "/core/layout.js";
     import { inferMenuAllergens, toAllergenArray } from "/modules/menu/menu-allergens.js";
+
+if(new URLSearchParams(location.search).get('forbundet')!=='1'){
 
     const menuNavigation = [
       { label: "Menu / retter", short: "MR", href: "/modules/menu/menu.html" },
@@ -351,6 +355,9 @@
       renderAll();
     });
     els.createDishBtn.addEventListener("click", handleCreateDish);
-  </script>
+  
+}
+</script>
+<script type="module" src="/modules/paid/paid-module-entry.mjs"></script>
 </body>
 </html>
