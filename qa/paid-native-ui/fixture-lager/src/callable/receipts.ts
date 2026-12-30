@@ -21,6 +21,8 @@ import {
   requireCompanyRole,
 } from "../services/permissions.service";
 
+import { assertNativeReceiptPosting } from "./nativeReceiving";
+
 type ReceiptRequest = Pick<CallableRequest, "auth" | "data">;
 
 const draftRoles = ["owner", "admin", "manager", "staff"] as const;
@@ -62,7 +64,7 @@ export async function updateReceiptDraftHandler(
 
   await db.runTransaction(async (transaction) => {
     const receipt = await transaction.get(receiptRef);
-    const receiptData = requireDraftReceipt(receipt.data());
+    const receiptData = requireEditableDraftReceipt(receipt.data());
     assertLocationAccess(member, String(receiptData.locationId));
 
     transaction.update(receiptRef, {
@@ -91,7 +93,7 @@ export async function addReceiptLineHandler(
       transaction.get(receiptRef),
       transaction.get(itemRef),
     ]);
-    const receiptData = requireDraftReceipt(receipt.data());
+    const receiptData = requireEditableDraftReceipt(receipt.data());
     assertLocationAccess(member, String(receiptData.locationId));
 
     if (!item.exists || item.get("active") === false) {
@@ -130,7 +132,7 @@ export async function removeReceiptLineHandler(
       transaction.get(receiptRef),
       transaction.get(lineRef),
     ]);
-    const receiptData = requireDraftReceipt(receipt.data());
+    const receiptData = requireEditableDraftReceipt(receipt.data());
     assertLocationAccess(member, String(receiptData.locationId));
 
     if (!line.exists) {
@@ -162,6 +164,7 @@ export async function postReceiptHandler(
     const receipt = await transaction.get(receiptRef);
     const receiptData = requireDraftReceipt(receipt.data());
     assertLocationAccess(member, String(receiptData.locationId));
+    await assertNativeReceiptPosting(db, transaction, input.companyId, input.receiptId, receiptData, member.uid);
 
     const lineSnapshot = await transaction.get(receiptRef.collection("lines").where("active", "==", true));
 
@@ -270,7 +273,7 @@ export async function cancelReceiptHandler(
 
   await db.runTransaction(async (transaction) => {
     const receipt = await transaction.get(receiptRef);
-    const receiptData = requireDraftReceipt(receipt.data());
+    const receiptData = requireEditableDraftReceipt(receipt.data());
     assertLocationAccess(member, String(receiptData.locationId));
 
     transaction.update(receiptRef, {
@@ -283,6 +286,12 @@ export async function cancelReceiptHandler(
   });
 
   return { receiptId: input.receiptId };
+}
+
+function requireEditableDraftReceipt(data: DocumentData | undefined): DocumentData {
+  const r = requireDraftReceipt(data);
+  if (r.nativeReceivingIntent) throw new HttpsError("failed-precondition","Use the original native receipt action.");
+  return r;
 }
 
 function requireDraftReceipt(data: DocumentData | undefined): DocumentData {

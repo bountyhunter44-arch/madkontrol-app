@@ -4,6 +4,8 @@ import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { createPosInventoryEndpoint } from "./callable/posInventoryEndpoint";
 import { createInventoryProjectionEndpoint } from "./callable/inventoryProjectionEndpoint";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { nativeReceivingContextHandler, nativeReceiveInvoiceHandler, nativeReceiptOriginalHandler } from "./callable/nativeReceiving";
+import { writeNativeOriginal } from "./services/nativeOriginalTransport";
 import { attestReceiptInvoiceHandler, queuePostedReceiptHandler, dispatchReceiptAccounting } from "./services/receiptAccounting.service";
 import { ingestUrl, readScopedInvoiceDocument, sendReceiptToAccounting } from "./services/receiptAccountingTransport";
 import {
@@ -172,3 +174,8 @@ export const retryInventoryAccountingOutbox = onRequest({region:"us-central1",in
 // Private paid native receipt / inventory projection endpoints; explicit scoped grants only.
 export const ingestPosKitchenConsumptionV1 = createPosInventoryEndpoint(db);
 export const getPaidInventoryCostProjectionV1 = createInventoryProjectionEndpoint(db);
+
+export const getPaidNativeReceivingContextV1 = onCall(browserCallableOptions,request=>nativeReceivingContextHandler(db,request));
+export const receivePaidNativeInvoiceV1 = onCall({...browserCallableOptions,timeoutSeconds:120,memory:"512MiB"},request=>nativeReceiveInvoiceHandler(db,request,{writeOriginal:writeNativeOriginal,readDocument:readScopedInvoiceDocument}));
+
+export const getPaidNativeReceiptOriginalV1 = onCall({...browserCallableOptions,timeoutSeconds:60,memory:"256MiB"},request=>nativeReceiptOriginalHandler(db,request,readScopedInvoiceDocument));

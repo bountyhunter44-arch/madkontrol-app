@@ -195,6 +195,15 @@ export async function attestReceiptInvoiceHandler(db:Firestore,request:AuthReque
     if(rr.status==="posted"&&!fs.exists)invalid("Posted receipt has no trusted accounting facts. Manual review required.");
     const trustedLines:ReceiptLineFact[]=rr.status==='posted'?fs.data()!.facts.lines:collectReceiptFacts({companyId,receiptId,receipt:rr,actorUid:actor.uid,lines:ls.docs.map(x=>({id:x.id,data:x.data()}))}).lines;
     const prices=validatePriceAttestation(raw.linePrices,trustedLines,invoice);if(prices)e.linePrices=prices;
+    // Native receipt drafts are reserved to an exact invoice intent. A direct
+    // legacy callable must not poison its otherwise-valid original evidence.
+    if(rr.nativeReceivingIntent) {
+      const intent=(await tx.get(db.collection("nativeReceivingIntents").doc(String(rr.nativeReceivingIntent)))).data();
+      if(!intent||intent.companyId!==companyId||intent.locationId!==locationId||intent.receiptId!==receiptId||
+         intent.actorUid!==actor.uid||intent.requestHash!==rr.nativeReceivingHash||
+         intent.attestationHash!==hashValue({invoice:{...invoice,storageGeneration:"1"},linePrices:prices??null}))
+        invalid("Invoice does not match the reserved native receipt.");
+    }
     const existing=ev.data();
     if(ev.exists&&!sameInvoice(existing,e))invalid("Original invoice evidence already exists with different content. Manual review required.");
     if(existing?.linePrices&&prices&&hashValue(existing.linePrices)!==hashValue(prices))invalid("Existing price attestation differs.");
