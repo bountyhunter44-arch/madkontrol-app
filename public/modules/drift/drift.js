@@ -1,7 +1,7 @@
 (function () {
     "use strict";
     // Connected paid native pages use only the scoped server workspace; do not initialize legacy localStorage samples.
-    if(new URLSearchParams(location.search).get("forbundet")==="1" && ["/modules/drift/recipes.html","/modules/menu/menu.html"].includes(location.pathname))return;
+    if(new URLSearchParams(location.search).get("forbundet")==="1" && ["/modules/drift/recipes.html","/modules/drift/menu.html","/modules/menu/menu.html"].includes(location.pathname))return;
 
     const STORAGE_KEY = "madkontrollen_drift_data_v1";
 

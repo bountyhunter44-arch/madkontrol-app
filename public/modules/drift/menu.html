@@ -1,13 +1,13 @@
 ﻿<!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-paid-consumer="menuplaner">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Menu / Retter | Madkontrollen Pro</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>if(new URLSearchParams(location.search).get('forbundet')!=='1'){{const t=document.createElement('template');t.innerHTML="<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">";document.head.append(t.content);}{const t=document.createElement('template');t.innerHTML="<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>";document.head.append(t.content);}{const t=document.createElement('template');t.innerHTML="<link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap\" rel=\"stylesheet\">";document.head.append(t.content);}}</script>
+  
+  
 
   <link rel="stylesheet" href="/css/style.css">
 
@@ -536,6 +536,8 @@
       }
     }
   </style>
+<script>if(new URLSearchParams(location.search).get('forbundet')==='1')document.documentElement.classList.add('paid-connected');</script>
+<link rel="stylesheet" href="/modules/paid/paid-module.css">
 </head>
 <body>
 
@@ -560,7 +562,7 @@
                 </p>
 
                 <div class="hero-actions">
-                  <button class="btn btn-primary" id="fillDemoBtn" type="button">Indsæt eksempelmenuer</button>
+                  <button class="btn btn-primary" id="fillDemoBtn" type="button">Indsæt eksempelmenuer</button><a class="btn btn-secondary" href="?forbundet=1">Forbundet arbejdsområde</a>
                   <button class="btn btn-secondary" id="refreshBtn" type="button">Nulstil visning</button>
                   <a href="/modules/drift/recipes.html" class="btn btn-secondary">Se opskrifter</a>
                 </div>
@@ -696,6 +698,8 @@
   </main>
 <script src="/modules/drift/drift.js"></script>
   <script>
+if(new URLSearchParams(location.search).get('forbundet')!=='1'){
+
     const menus = [
       {
         id: "menu_restaurant_main",
@@ -1051,7 +1055,10 @@
 
     loadSharedPartials();
     renderAll();
-  </script>
+  
+}
+</script>
 
+<script type="module" src="/modules/paid/paid-module-entry.mjs"></script>
 </body>
 </html>
