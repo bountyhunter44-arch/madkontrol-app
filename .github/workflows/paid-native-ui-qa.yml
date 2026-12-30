@@ -1,7 +1,7 @@
 name: Paid native recipe menu and costing UI QA
 on:
   push:
-    branches: ['candidate/paid-recipe-menu-cost-native-ui-20261230']
+    branches: ['candidate/paid-recipe-menu-cost-native-ui-20261230','candidate/paid-independent-menu-cost-20261230']
 permissions:
   contents: read
 jobs:

@@ -49,6 +49,7 @@ async function serve(){
     const parts=[];for await(const p of req)parts.push(p);const data=JSON.parse(Buffer.concat(parts).toString());const actor={uid:String(req.headers['x-fixture-actor']||''),token:{}};
     const out=await api(data,actor);res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(out));return;
    }
+   if(req.method==='POST'&&u.pathname==='/qa-subscriptions'){const chunks=[];for await(const p of req)chunks.push(p);const modules=JSON.parse(Buffer.concat(chunks).toString());await subscription(modules);res.end('ok');return;}
    if(req.method==='POST'&&u.pathname==='/qa-revoke'){await subscription(['lagerkontrol','recipes','menu']);res.end('ok');return;}
    if(u.pathname==='/modules/paid/paid-module-session.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(session);return;}
    if(u.pathname==='/core/layout.js'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end('export async function loadLayout(){}');return;}

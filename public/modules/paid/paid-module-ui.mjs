@@ -1,3 +1,4 @@
+import {renderIndependentList,renderIndependentEditor,renderIndependentQuote} from '/modules/paid/paid-independent-ui.mjs';
 import {quotePaidRecipe,quotePaidMenu} from '/modules/kalkulation/paid-stock-pricing.mjs';
 const $=(s,r=document)=>r.querySelector(s),el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e;};
 const money=n=>n===null||n===undefined?'Pris mangler':(n/100).toLocaleString('da-DK',{style:'currency',currency:'DKK'});
@@ -28,7 +29,7 @@ export function mountPaidWorkspace({mode,scope,api}){
    const links=$('.hero-recipes-actions',hero);if(links)for(const a of links.querySelectorAll('a:not(.btn-primary)'))a.hidden=true;
  } else if(mode==='menuplaner'){
    for(const c of [...root.children])if(!c.classList.contains('menu-header')&&!c.classList.contains('hero-menu'))c.hidden=true;
-   const create=$('#createDishBtn',root)||$('#fillDemoBtn',root);if(create){create.textContent='Opret menuplan';const click=()=>{if(!state.disposed&&!state.pending&&state.data?.canEdit)renderMenuEditor();};create.addEventListener('click',click);cleanup.push(()=>create.removeEventListener('click',click));create.dataset.paidNativeCreate='true';}
+   const create=$('#createDishBtn',root)||$('#fillDemoBtn',root);if(create){create.textContent='Opret menuplan';const click=()=>{if(!state.disposed&&!state.pending&&state.data?.canEdit)(state.data.recipesConnected?renderMenuEditor():ownEditor());};create.addEventListener('click',click);cleanup.push(()=>create.removeEventListener('click',click));create.dataset.paidNativeCreate='true';}
    for(const a of root.querySelectorAll('.menu-actions a,.hero-actions a'))a.hidden=true;const heroSide=$('.hero-side-card',root);if(heroSide)heroSide.hidden=true;const reset=$('#refreshBtn',root);if(reset){reset.textContent='Opdater';const refreshClick=()=>{if(!state.disposed)refresh();};reset.addEventListener('click',refreshClick);cleanup.push(()=>reset.removeEventListener('click',refreshClick));}
  } else {
    for(const c of [...root.children])if(!c.classList.contains('hero'))c.hidden=true;
@@ -41,7 +42,7 @@ export function mountPaidWorkspace({mode,scope,api}){
  function note(text,error=false){status.textContent=text;status.dataset.error=error?'true':'false';}
  function deny(text){clear(body);note(text,true);for(const b of root.querySelectorAll('[data-paid-native-create]'))b.setAttribute('aria-disabled','true');}
  async function refresh(){
-  const token=++state.requestSerial;try{const d=await call('load');if(!alive(token))return;if(d.companyId!==scope.companyId||d.locationId!==scope.locationId||d.consumer!==mode||!Array.isArray(d.recipes)||!Array.isArray(d.menus))throw Error('Forkert scope i svar');state.data=d;state.pending=null;note('Forbundet arbejdsområde. Gamle, lokale opskrifter er ikke importeret.'+(d.inventoryConnected?' Lager er tilkøbt.':' Lager er ikke tilkøbt; kostpris vises ikke.'));renderList();
+  const token=++state.requestSerial;try{const d=await call('load');if(!alive(token))return;if(d.companyId!==scope.companyId||d.locationId!==scope.locationId||d.consumer!==mode||!Array.isArray(d.recipes)||!Array.isArray(d.menus))throw Error('Forkert scope i svar');state.data=d;state.pending=null;note('Forbundet arbejdsområde. Gamle, lokale opskrifter er ikke importeret.'+(d.inventoryConnected?' Lager er tilkøbt.':' Lager er ikke tilkøbt; forbundne lagerpriser vises ikke.'));renderList();
    for(const b of root.querySelectorAll('[data-paid-native-create]'))b.setAttribute('aria-disabled',d.canEdit?'false':'true');return true;
   }catch(e){if(alive(token))deny(message(e));return false;}
  }
@@ -55,17 +56,18 @@ export function mountPaidWorkspace({mode,scope,api}){
  function renderList(){
    state.requestSerial++;clear(body);const search=nativeSearch||node('input',{type:'search',className:'field'});search.type='search';search.placeholder=mode==='menuplaner'?'Søg menuplan':'Søg opskrift';search.dataset.paidSearch='true';
    const toolbar=el('div','paid-actions');toolbar.append(field('Søg',search));
-   if(state.data.canEdit&&mode!=='kalkulation')toolbar.append(button(mode==='opskrifter'?'+ Opret opskrift':'Opret menuplan',()=>mode==='opskrifter'?renderRecipeEditor():renderMenuEditor(),true));
+   if(state.data.canEdit&&(mode==='opskrifter'||mode==='menuplaner'&&state.data.recipesConnected))toolbar.append(button(mode==='opskrifter'?'+ Opret opskrift':'Opret menuplan',()=>mode==='opskrifter'?renderRecipeEditor():renderMenuEditor(),true));
    toolbar.append(button('Opdater',refresh));body.append(toolbar);
    const list=nativeList||el('div','');list.className='paid-record-grid';body.append(list);
    const show=()=>{clear(list);const term=search.value.toLowerCase(),rows=(mode==='menuplaner'?state.data.menus:state.data.recipes).filter(x=>x.name.toLowerCase().includes(term));
       if(!rows.length)list.append(el('p','paid-empty',mode==='menuplaner'?'Ingen menuplaner i dette arbejdsområde.':'Ingen opskrifter i dette arbejdsområde.'));
       for(const row of rows){const card=el('article','recipe-card paid-record-card');card.append(el('h3','recipe-title',row.name),el('p','recipe-desc',mode==='menuplaner'?row.dishes.length+' retter':row.category+' · '+row.yieldPortions+' portioner'));
        const actions=el('div','paid-actions');actions.append(button(mode==='kalkulation'?'Beregn':'Se kostpris',()=>showQuote(row),true));
-       if(state.data.canEdit&&mode!=='kalkulation')actions.append(button('Rediger',()=>mode==='opskrifter'?renderRecipeEditor(row):renderMenuEditor(row)));
+       if(state.data.canEdit&&(mode==='opskrifter'||mode==='menuplaner'&&state.data.recipesConnected))actions.append(button('Rediger',()=>mode==='opskrifter'?renderRecipeEditor(row):renderMenuEditor(row)));
        if(state.data.canEdit&&mode==='opskrifter')actions.append(button('Dupliker',()=>renderRecipeEditor({...row,id:id(),version:0,name:row.name+' (kopi)'})));
        card.append(actions);list.append(card);}
    };search.oninput=show;show();
+   if(mode!=='opskrifter')renderIndependentList({mode,state,body,button,el,editor:ownEditor,quote:ownQuote});
  }
  function formFrame(title){clear(body);const top=el('div','paid-actions');top.append(button('Tilbage',()=>{if(state.pending){note('Genprøv eller genindlæs den samme registrering først.',true);return;}renderList();}),button('Genindlæs',refresh));body.append(top,el('h3','',title));const form=el('form','paid-editor');body.append(form);return form;}
  async function save(form,operation,value,version){
@@ -96,6 +98,9 @@ export function mountPaidWorkspace({mode,scope,api}){
   const saveBtn=node('button',{type:'submit',className:'btn btn-primary',text:'Gem opskrift'});form.append(saveBtn);
   form.addEventListener('submit',e=>{e.preventDefault();const value={id:recipeId,name:name.value,category:category.value,description:desc.value,yieldPortions:Number(yieldInput.value),ingredients:rows.map(x=>({ingredientId:x.ingredientId,name:x.ingredient.value,inventoryItemId:x.item.value||null,quantity:Number(x.qty.value),unit:x.unit.value}))};save(form,'saveRecipe',value,version);});
  }
+ function independentContext(){return {mode,state,body,call,alive,button,el,node,field,input,id,clear,formFrame,save,catalog,note,message,money,renderList,scope};}
+ function ownEditor(row=null){renderIndependentEditor(independentContext(),row);}
+ function ownQuote(row){void renderIndependentQuote(independentContext(),row);}
  function renderMenuEditor(row=null){
   if(!state.data.canEdit)return;state.requestSerial++;state.pending=null;const menuId=row?.id||id(),version=row?.version||0,form=formFrame(row?'Rediger menuplan':'Opret menuplan'),name=input('text',row?.name||'');name.required=true;form.append(field('Menunavn',name));const grid=el('div','paid-lines');form.append(grid);const rows=[];
   const add=(line={})=>{const wrap=el('div','paid-line'),recipe=node('select',{className:'field',required:true}),portions=input('number',line.portions||1);portions.min='1';portions.required=true;recipe.append(node('option',{value:'',text:'Vælg opskrift'}));for(const r of state.data.recipes)recipe.append(node('option',{value:r.id,text:r.name}));recipe.value=line.recipeId||'';const x={wrap,recipe,portions};rows.push(x);wrap.append(field('Opskrift',recipe),field('Portioner',portions),button('Fjern',()=>{rows.splice(rows.indexOf(x),1);wrap.remove();}));grid.append(wrap);};
@@ -106,6 +111,7 @@ export function mountPaidWorkspace({mode,scope,api}){
   state.requestSerial++;clear(body);body.append(button('Tilbage',renderList),el('h3','',row.name));const target=el('div','paid-quote');body.append(target);
   const portion=mode==='menuplaner'?null:input('number',row.yieldPortions);if(portion){portion.min='1';body.insertBefore(field('Portioner',portion),target);}
   const compute=async()=>{const token=++state.requestSerial;clear(target);target.append(el('p','','Beregner…'));try{
+   if(mode==='menuplaner'&&!state.data.recipesConnected){clear(target);target.append(el('p','paid-warning','Opskrifter er ikke tilkøbt. Den gemte menuplan er bevaret, men forbundne kostpriser vises ikke.'));return;}
    const recipes=mode==='menuplaner'?state.data.recipes.filter(r=>row.dishes.some(d=>d.recipeId===r.id)):[row],itemIds=[...new Set(recipes.flatMap(r=>r.ingredients.map(i=>i.inventoryItemId).filter(Boolean)))];
    let projection={...scope,consumer:mode,items:[]};if(state.data.inventoryConnected&&itemIds.length)projection=await call('projection',{itemIds});if(!alive(token))return;
    const scoped={...scope,consumer:mode},q=mode==='menuplaner'?quotePaidMenu(row,state.data.recipes,projection,scoped):quotePaidRecipe(row,projection,scoped,Number(portion.value));
