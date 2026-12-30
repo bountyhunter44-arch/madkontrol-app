@@ -20,7 +20,7 @@ export function mountPaidWorkspace({mode,scope,api}){
  const status=el('p','paid-status','Indlæser afgrænset arbejdsområde…');status.setAttribute('role','status');
  const panel=el('section','paid-module-panel');panel.dataset.paidWorkspace='true';panel.append(status);
  const body=el('div','paid-module-body');panel.append(body);
- const heading=el('h2','',mode==='opskrifter'?'Forbundne opskrifter':mode==='menuplaner'?'Forbundne menuplaner':'Kalkulation fra indkøb');panel.prepend(heading);
+ const heading=el('h2','',mode==='opskrifter'?'Forbundne opskrifter':mode==='menuplaner'?'Menuplaner':'Kalkulation');panel.prepend(heading);
  // Retain original native hero/layout and navigation, hide only placeholder/sample content in connected mode.
  if(mode==='opskrifter'){
    for(const c of [...root.children])if(!c.classList.contains('hero-recipes'))c.hidden=true;
@@ -33,7 +33,7 @@ export function mountPaidWorkspace({mode,scope,api}){
    for(const a of root.querySelectorAll('.menu-actions a,.hero-actions a'))a.hidden=true;const heroSide=$('.hero-side-card',root);if(heroSide)heroSide.hidden=true;const reset=$('#refreshBtn',root);if(reset){reset.textContent='Opdater';const refreshClick=()=>{if(!state.disposed)refresh();};reset.addEventListener('click',refreshClick);cleanup.push(()=>reset.removeEventListener('click',refreshClick));}
  } else {
    for(const c of [...root.children])if(!c.classList.contains('hero'))c.hidden=true;
-   const title=$('.hero-title',root);if(title)title.textContent='Opskriftskalkulation';const copy=$('.hero-text',root);if(copy)copy.textContent='Beregn dokumenteret kostpris fra virksomhedens faktiske lager og indkøbsbilag.';const side=$('.hero-saas-side',root);if(side)side.hidden=true;
+   const title=$('.hero-title',root);if(title)title.textContent='Opskriftskalkulation';const copy=$('.hero-text',root);if(copy)copy.textContent='Beregn kostpris fra egne dokumenterede priser eller virksomhedens tilkøbte lager og indkøbsbilag.';const side=$('.hero-saas-side',root);if(side)side.hidden=true;
  }
  root.append(panel);
  const navigation=el('nav','paid-actions');navigation.append(...[['Opskrifter','/modules/drift/recipes.html?forbundet=1'],['Menu / retter','/modules/drift/menu.html?forbundet=1'],['Kalkulation','/modules/kalkulation/index.html?forbundet=1']].map(([label,href])=>node('a',{className:'btn btn-secondary',href,text:label})));panel.insertBefore(navigation,status);

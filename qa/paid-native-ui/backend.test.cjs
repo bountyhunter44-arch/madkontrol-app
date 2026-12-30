@@ -15,13 +15,13 @@ const rec={id:'recipe-test',name:'Tomatsuppe',category:'Suppe',description:'Enke
  let projection=await call('kalkulation','projection',{itemIds:['tomato']});assert.equal(projection.items[0].price.receiptId,original);assert.equal(projection.items[0].price.netMinor,2000);
  await call('menuplaner','saveMenu',{eventId:'event-menu1',expectedVersion:0,value:{id:'menu1',name:'Menu',dishes:[{recipeId:rec.id,portions:6}]}});
  assert.equal((await call('menuplaner','load')).menus[0].dishes[0].recipeId,rec.id);
- await subscription(['menu','calculation']);
+ await subscription(['menu']);
  const manualLine={lineId:'line1',name:'Ret',quantity:2,unit:'portion',manualPriceMinor:1500,manualEvidence:'Eget bilag 2026-12-29',recipeId:null,inventoryItemId:null,source:'manual'};
  const menu={id:'manual-menu',name:'Kun menu',lines:[manualLine]},cost={id:'cost-plan',name:'Kun kalkulation',lines:[{...manualLine,unit:'g',quantity:500,name:'Tomat',manualPriceMinor:3000}]};
- assert.equal((await call('menuplaner','load')).recipes.length,0);assert.equal((await call('kalkulation','load')).recipes.length,0);
+ assert.equal((await call('menuplaner','load')).recipes.length,0);await assert.rejects(call('kalkulation','load'),{code:'permission-denied'});
  const menuReq={eventId:'own-menu-1',expectedVersion:0,value:menu},costReq={eventId:'own-cost-1',expectedVersion:0,value:cost};
  assert((await call('menuplaner','saveManualMenu',menuReq)).saved);assert((await call('menuplaner','saveManualMenu',menuReq)).duplicate);
- assert((await call('kalkulation','saveCostPlan',costReq)).saved);
+ await subscription(['calculation']);assert.equal((await call('kalkulation','load')).recipes.length,0);await assert.rejects(call('menuplaner','load'),{code:'permission-denied'});assert((await call('kalkulation','saveCostPlan',costReq)).saved);await subscription(['menu','calculation']);
  await assert.rejects(call('menuplaner','saveManualMenu',{...menuReq,eventId:'no-proof',value:{...menu,id:'other',lines:[{...manualLine,manualEvidence:''}]}}),{code:'invalid-argument'});
  await assert.rejects(call('menuplaner','saveManualMenu',{...menuReq,eventId:'no-role'}, {uid:'employee-ui',token:{}}),{code:'permission-denied'});
  await assert.rejects(call('kalkulation','projection',{itemIds:['tomato']}),{code:'permission-denied'});
