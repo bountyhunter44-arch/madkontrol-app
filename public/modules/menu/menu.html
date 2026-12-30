@@ -112,10 +112,9 @@
 
   <script src="/modules/drift/drift.js"></script>
   <script type="module">
-    import { loadLayout } from "/core/layout.js";
-    import { inferMenuAllergens, toAllergenArray } from "/modules/menu/menu-allergens.js";
-
 if(new URLSearchParams(location.search).get('forbundet')!=='1'){
+    const {loadLayout}=await import("/core/layout.js");
+    const {inferMenuAllergens,toAllergenArray}=await import("/modules/menu/menu-allergens.js");
 
     const menuNavigation = [
       { label: "Menu / retter", short: "MR", href: "/modules/menu/menu.html" },

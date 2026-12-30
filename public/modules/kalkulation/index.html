@@ -475,9 +475,8 @@
   </main>
 
   <script type="module">
-    import { loadLayout } from "/core/layout.js";
-
 if(new URLSearchParams(location.search).get('forbundet')!=='1'){
+    const {loadLayout}=await import("/core/layout.js");
 
     await loadLayout();
 
