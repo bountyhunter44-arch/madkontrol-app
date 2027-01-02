@@ -1,0 +1,93 @@
+name: Export immutable native recipe family guest UI
+on:
+  push:
+    branches: ['candidate/native-recipe-family-artifact-20270102']
+permissions:
+  contents: read
+jobs:
+  export-native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a76ef132035c99d6726e8c483789c7fa844e9eb3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify read-only exact original source and build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a76ef132035c99d6726e8c483789c7fa844e9eb3
+          test -z "$(git status --porcelain)"
+          node qa/demo-recipe-family/domain.test.cjs
+          node --test qa/demo-recipe-family/pricing.test.mjs
+          mkdir -p /tmp/native-recipe-family-export/public
+          node demo-integration/recipe-family/build-native-demo.cjs . /tmp/native-recipe-family-export/public
+          for p in modules/paid/paid-module.css modules/paid/paid-module-ui.mjs modules/paid/paid-independent-ui.mjs modules/paid/demo-recipe-entry.mjs modules/paid/demo-recipe-adapter.mjs modules/kalkulation/paid-stock-pricing.mjs; do
+            mkdir -p "/tmp/native-recipe-family-export/public/$(dirname "$p")"
+            cp "public/$p" "/tmp/native-recipe-family-export/public/$p"
+          done
+          test -z "$(git status --porcelain)"
+      - name: Freeze source and output manifest
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,subprocess
+          root=pathlib.Path('.')
+          out=pathlib.Path('/tmp/native-recipe-family-export')
+          paths=[
+              'demo-integration/recipe-family/build-native-demo.cjs',
+              'public/modules/drift/recipes.html','public/modules/drift/menu.html',
+              'public/modules/kalkulation/index.html','public/css/style.css',
+              'public/modules/paid/paid-module.css','public/modules/paid/paid-module-ui.mjs',
+              'public/modules/paid/paid-independent-ui.mjs','public/modules/paid/demo-recipe-entry.mjs',
+              'public/modules/paid/demo-recipe-adapter.mjs','public/modules/kalkulation/paid-stock-pricing.mjs'
+          ]
+          sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+          assets=sorted(p.relative_to(out).as_posix() for p in (out/'public').rglob('*') if p.is_file())
+          expected=[
+              'public/demo/modules/_recipe-native-assets/style.css',
+              'public/demo/modules/opskrifter/index.html','public/demo/modules/menu/index.html',
+              'public/demo/modules/kalkulation/index.html',
+              'public/modules/paid/paid-module.css','public/modules/paid/paid-module-ui.mjs',
+              'public/modules/paid/paid-independent-ui.mjs','public/modules/paid/demo-recipe-entry.mjs',
+              'public/modules/paid/demo-recipe-adapter.mjs','public/modules/kalkulation/paid-stock-pricing.mjs'
+          ]
+          assert assets==sorted(expected),(assets,expected)
+          # Inspect only staged bytes, not real configs or secrets. No paid auth adapter, private data,
+          # test fixtures, Firebase config, provider keys or backend source are part of the artifact.
+          assert not any('paid-module-session.mjs' in p or 'firebase' in p for p in assets)
+          base='a76ef132035c99d6726e8c483789c7fa844e9eb3'
+          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()==base
+          manifest={
+            'status':'private_candidate_no_deploy',
+            'repository':'bountyhunter44-arch/madkontrol-app',
+            'sourceCommit':base,
+            'sourceTree':subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip(),
+            'nativeDemoQaRun':53296328378,
+            'paidRegressionQaRun':53296328408,
+            'sources':{p:{'sha256':sha(root/p),'gitBlob':subprocess.check_output(['git','rev-parse','HEAD:'+p],text=True).strip()} for p in paths},
+            'files':{p:{'sha256':sha(out/p),'bytes':(out/p).stat().st_size} for p in assets},
+            'routes':['/demo/modules/opskrifter/','/demo/modules/menu/','/demo/modules/kalkulation/'],
+            'requiresCentralRuntime':['/core/multimodule-demo-client.mjs','authoritative demo-only recipe domain + compatibility guard'],
+            'stagingNote':'Stage exact named assets only; do not overwrite any existing live paid source blindly. No production authorization. No standalone paid session.',
+            'relatedOriginalByggeArtifact':{
+              'repository':'bountyhunter44-arch/ewcp-byggeassistent',
+              'sourceCommit':'43857ac4276d4f734f40f64c85c08c1a54ae6cef',
+              'runId':53296990522,'artifactId':18465476446,
+              'artifactName':'isolated-original-bygge-demo','bytes':145642,
+              'artifactSha256':'bc6c32fb7cfebec185e155cd5b5956d9a4b8ab07ff734df62fc48aa5152dc796',
+              'note':'Existing immutable artifact remains separate; no fetched or duplicated provider data.'
+            }
+          }
+          (out/'source-manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+          with (out/'SHA256SUMS').open('w') as f:
+              for p in sorted([*assets,'source-manifest.json']):f.write(f'{sha(out/p)}  {p}\n')
+          print(json.dumps(manifest,ensure_ascii=False,indent=2))
+          PY
+          (cd /tmp/native-recipe-family-export && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-original-recipe-family-a76ef132
+          path: /tmp/native-recipe-family-export/
+          if-no-files-found: error
