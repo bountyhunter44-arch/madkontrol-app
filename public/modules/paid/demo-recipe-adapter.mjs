@@ -4,11 +4,11 @@ function fail(message,code='failed-precondition'){let e=Error(message);e.code=co
 const positive=n=>Number.isSafeInteger(n)&&n>=0;
 const unit=u=>u==='stk'?'pcs':u;
 const itemRow=i=>({itemId:i.id,name:i.name,unit:unit(i.unit),availableBase:i.quantityBase});
-function price(i){
+export function demoStockPrice(i){
  if(!positive(i.quantityBase)||!positive(i.stockValueMinor)||!positive(i.unitCostMinorPer1000))return null;
- if(i.quantityBase>0)return {kind:'demo_weighted_stock_net',currency:'DKK',unit:unit(i.unit),netMinor:i.stockValueMinor,quantityBase:i.quantityBase};
+ if(i.quantityBase>0&&i.stockValueMinor>0)return {kind:'demo_weighted_stock_net',currency:'DKK',unit:unit(i.unit),netMinor:i.stockValueMinor,quantityBase:i.quantityBase};
  // A freshly created empty item has no known price, never interpret initial zero as confirmed.
- if(i.unitCostMinorPer1000>0)return {kind:'demo_weighted_stock_net',currency:'DKK',unit:unit(i.unit),netMinor:i.unitCostMinorPer1000,quantityBase:1000};
+ if(i.quantityBase===0&&i.unitCostMinorPer1000>0)return {kind:'demo_weighted_stock_net',currency:'DKK',unit:unit(i.unit),netMinor:i.unitCostMinorPer1000,quantityBase:1000};
  return null;
 }
 export async function openDemoRecipeSession({mode,client,onScope,onInvalid}){
@@ -41,7 +41,7 @@ export async function openDemoRecipeSession({mode,client,onScope,onInvalid}){
   if(op==='projection'){
    const s=validate(await client.snapshot());const ids=request.itemIds;
    if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(x=>!s.ingredients.some(i=>i.id===x)))fail('Ugyldig demolagerreference');
-   return {...scoped,items:s.ingredients.filter(i=>ids.includes(i.id)).map(i=>({...itemRow(i),price:price(i)}))};
+   return {...scoped,items:s.ingredients.filter(i=>ids.includes(i.id)).map(i=>({...itemRow(i),price:demoStockPrice(i)}))};
   }
   if(['saveRecipe','saveMenu','saveManualMenu','saveCostPlan','reviewAllergens','changeSpecification'].includes(op)){
    const res=await client.apply({eventId:request.eventId,type:'recipe.family.command',payload:{operation:op,consumer:mode,value:request.value,expectedVersion:request.expectedVersion}});

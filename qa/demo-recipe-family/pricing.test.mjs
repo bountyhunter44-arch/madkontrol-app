@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {demoStockPrice} from '../../public/modules/paid/demo-recipe-adapter.mjs';
 import {quotePaidRecipe,quotePaidMenu} from '../../public/modules/kalkulation/paid-stock-pricing.mjs';
 const scope={companyId:'demo-fixture-company',locationId:'demo-fixture-location',consumer:'kalkulation'};
 const demo={...scope,demo:true};
@@ -19,4 +20,12 @@ test('real and demo provenance are distinct and never cross scope',()=>{
  assert.equal(quotePaidRecipe(recipe,proj(demo,null),demo).costMinor,null);
  const m=quotePaidMenu({id:'m',dishes:[{recipeId:recipe.id,portions:10}]},[recipe],proj(demo,demoPrice),demo);
  assert.equal(m.costMinor,4739);assert.equal(m.priceBasis,'demo_weighted_stock_net');
+});
+
+test('new or counted unpriced inventory never becomes confirmed zero cost',()=>{
+ const unknown={id:'new',unit:'g',quantityBase:0,stockValueMinor:0,unitCostMinorPer1000:0};
+ assert.equal(demoStockPrice(unknown),null);assert.equal(demoStockPrice({...unknown,quantityBase:500}),null);
+ const paid={...unknown,quantityBase:1000,stockValueMinor:2500,unitCostMinorPer1000:2500};
+ assert.equal(demoStockPrice(paid).netMinor,2500);
+ assert.equal(demoStockPrice({...paid,quantityBase:0,stockValueMinor:0}).netMinor,2500);
 });
