@@ -20,6 +20,7 @@ jobs:
       - name: Domain and syntax
         run: |
           node qa/demo-recipe-family/domain.test.cjs
+          node --test qa/demo-recipe-family/pricing.test.mjs
           for f in public/modules/paid/*.mjs public/modules/kalkulation/paid-stock-pricing.mjs demo-integration/recipe-family/*.cjs; do node --check "$f"; done
       - run: pip install playwright==1.52.0
       - run: python -m playwright install --with-deps chromium

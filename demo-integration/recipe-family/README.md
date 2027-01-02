@@ -14,7 +14,7 @@ Build the original paid HTML page layout, CSS and connected workspace UI into:
 At integration time use `node demo-integration/recipe-family/build-native-demo.cjs <paid-checkout> <central-public-folder>`.
 Copy the changed and new public/modules/paid/*.mjs and original paid-module.css plus
 public/modules/kalkulation/paid-stock-pricing.mjs (original source with only explicit demo
-branch), public/css/style.css and necessary local assets if not already supplied by central.
+branch). The generator copies original CSS to /demo/modules/_recipe-native-assets/style.css without touching central CSS.
 Generate the three demo routes from original source, never duplicate them as handwritten mockups.
 Do not overwrite existing paid paths or shared stylesheet indiscriminately: verify exact
 parent source and asset compatibility, use original CSS in candidate asset namespace if needed.

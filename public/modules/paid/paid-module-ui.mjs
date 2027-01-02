@@ -130,9 +130,11 @@ export function mountPaidWorkspace({mode,scope,api}){
   const portion=mode==='menuplaner'?null:input('number',row.yieldPortions);if(portion){portion.min='1';body.insertBefore(field('Portioner',portion),target);}
   const compute=async()=>{const token=++state.requestSerial;clear(target);target.append(el('p','','Beregner…'));try{
    if(mode==='menuplaner'&&!state.data.recipesConnected){clear(target);target.append(el('p','paid-warning','Opskrifter er ikke tilkøbt. Den gemte menuplan er bevaret, men forbundne kostpriser vises ikke.'));return;}
-   const recipes=mode==='menuplaner'?state.data.recipes.filter(r=>row.dishes.some(d=>d.recipeId===r.id)):[row],itemIds=[...new Set(recipes.flatMap(r=>r.ingredients.map(i=>i.inventoryItemId).filter(Boolean)))];
+   let record=row,allRecipes=state.data.recipes;
+   if(demo){const fresh=await call('load');if(!alive(token))return;if(fresh.companyId!==scope.companyId||fresh.locationId!==scope.locationId||fresh.consumer!==mode||fresh.demo!==true)throw Error('Forkert demoscope i svar');allRecipes=fresh.recipes;record=(mode==='menuplaner'?fresh.menus:fresh.recipes).find(r=>r.id===row.id&&r.version===row.version);if(!record){const e=Error('Demoopskriften eller menuen er ændret. Opdater listen.');e.code='aborted';throw e;}}
+   const recipes=mode==='menuplaner'?allRecipes.filter(r=>record.dishes.some(d=>d.recipeId===r.id)):[record],itemIds=[...new Set(recipes.flatMap(r=>r.ingredients.map(i=>i.inventoryItemId).filter(Boolean)))];
    let projection={...scope,consumer:mode,items:[]};if(state.data.inventoryConnected&&itemIds.length)projection=await call('projection',{itemIds});if(!alive(token))return;
-   const scoped={...scope,consumer:mode},q=mode==='menuplaner'?quotePaidMenu(row,state.data.recipes,projection,scoped):quotePaidRecipe(row,projection,scoped,Number(portion.value));
+   const scoped={...scope,consumer:mode},q=mode==='menuplaner'?quotePaidMenu(record,allRecipes,projection,scoped):quotePaidRecipe(record,projection,scoped,Number(portion.value));
    clear(target);target.append(el('h4','',q.costMinor===null?'Kostpris mangler':'Kostpris '+money(q.costMinor)),el('p','',demo?'Fiktiv vægtet lagerpris (ekskl. moms). Ikke et verificeret rigtigt indkøbsbilag.':'Seneste attesterede indkøbspris (ekskl. moms), ikke vægtet lagerpris.'));
    if(mode!=='menuplaner')target.append(el('p','',q.portionCostMinor===null?'Pris pr. portion mangler':'Pris pr. portion '+money(q.portionCostMinor)));
    if(!q.complete)target.append(el('p','paid-warning',demo?'Mindst én råvare mangler fiktiv lagerbinding eller pris. Intet beløb er sat til nul.':'Mindst én råvare mangler lagerbinding eller attesteret pris. Intet beløb er sat til nul.'));
