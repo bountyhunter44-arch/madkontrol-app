@@ -19,15 +19,19 @@ function normalize(quantity,unit){
   return {quantityBase:q,unit:baseUnit};
 }
 function scopedProjection(p,scope){
-  if(!p||p.companyId!==scope.companyId||p.locationId!==scope.locationId||p.consumer!==scope.consumer||!id(scope.companyId)||!id(scope.locationId)||!['opskrifter','menuplaner','kalkulation'].includes(scope.consumer)||!Array.isArray(p.items))fail('Unexpected paid stock projection scope');
+  if(!p||(p.demo===true)!==(scope.demo===true)||p.companyId!==scope.companyId||p.locationId!==scope.locationId||p.consumer!==scope.consumer||!id(scope.companyId)||!id(scope.locationId)||!['opskrifter','menuplaner','kalkulation'].includes(scope.consumer)||!Array.isArray(p.items))fail('Unexpected paid stock projection scope');
   const items=new Map();
   for(const item of p.items){
     if(!id(item.itemId)||items.has(item.itemId))fail('Invalid projected inventory identity');items.set(item.itemId,item);
   }
   return items;
 }
-function verifiedPrice(item,unit){
+function verifiedPrice(item,unit,scope){
   const p=item?.price;
+  if(scope.demo===true){
+    if(p?.kind==='demo_weighted_stock_net'&&item.unit===unit&&p.unit===unit&&p.currency==='DKK'&&isCount(p.netMinor)&&isCount(p.quantityBase)&&p.quantityBase>0)return p;
+    return null;
+  }
   if(!p||item.unit!==unit||p.unit!==unit||p.kind!=='latest_attested_purchase_net'||p.currency!=='DKK'||!isCount(p.netMinor)||!isCount(p.quantityBase)||p.quantityBase<1||!id(p.receiptId)||!Array.isArray(p.proofIds)||!p.proofIds.length||!p.proofIds.every(id)||typeof p.postedAt!=='string'||!Number.isFinite(Date.parse(p.postedAt)))return null;
   return p;
 }
@@ -45,7 +49,7 @@ export function quotePaidRecipe(recipe,projection,scope,desiredPortions=recipe?.
     // Procurement quantities round up only where fractional native base units are unavoidable.
     const roundedNeed=(targetNumerator+targetDenominator-1n)/targetDenominator;
     if(roundedNeed>BigInt(Number.MAX_SAFE_INTEGER))fail('Required quantity outside safe integer range');
-    const requiredBase=Number(roundedNeed),p=verifiedPrice(item,amount.unit);
+    const requiredBase=Number(roundedNeed),p=verifiedPrice(item,amount.unit,scope);
     if(!p)complete=false;
     const lineCostMinor=p?roundedRatio(mul(p.netMinor,amount.quantityBase)*BigInt(desiredPortions),BigInt(p.quantityBase)*targetDenominator):null;
     if(lineCostMinor!==null){cost+=lineCostMinor;if(!isCount(cost))fail('Recipe cost outside safe integer range');}
@@ -55,9 +59,9 @@ export function quotePaidRecipe(recipe,projection,scope,desiredPortions=recipe?.
       if(prior.unit!==amount.unit)fail('Incompatible ingredient binding unit');
       prior.requiredBase+=requiredBase;if(!isCount(prior.requiredBase))fail('Required quantity outside safe integer range');need.set(itemId,prior);
     }
-    lines.push({ingredientId:line.ingredientId??null,itemId,unit:amount.unit,requiredBase,lineCostMinor,status:p?'verified_purchase':'requires_price_attestation',sourceReceiptId:p?.receiptId??null,proofIds:p?.proofIds??[]});
+    lines.push({ingredientId:line.ingredientId??null,itemId,unit:amount.unit,requiredBase,lineCostMinor,status:p?(scope.demo===true?'demo_weighted_stock':'verified_purchase'):'requires_price_attestation',sourceReceiptId:p?.receiptId??null,proofIds:p?.proofIds??[]});
   }
-  return {recipeId:recipe.id,desiredPortions,priceBasis:'latest_attested_purchase_net',currency:'DKK',costMinor:complete?cost:null,portionCostMinor:complete?roundedRatio(BigInt(cost),BigInt(desiredPortions)):null,complete,stockComplete,lines,stock:[...need.values()].map(x=>({...x,shortageBase:Math.max(0,x.requiredBase-x.availableBase)}))};
+  return {recipeId:recipe.id,desiredPortions,priceBasis:scope.demo===true?'demo_weighted_stock_net':'latest_attested_purchase_net',currency:'DKK',costMinor:complete?cost:null,portionCostMinor:complete?roundedRatio(BigInt(cost),BigInt(desiredPortions)):null,complete,stockComplete,lines,stock:[...need.values()].map(x=>({...x,shortageBase:Math.max(0,x.requiredBase-x.availableBase)}))};
 }
 export function quotePaidMenu(menu,recipes,projection,scope){
   if(!menu||!id(menu.id)||!Array.isArray(menu.dishes)||!menu.dishes.length)fail('Invalid menu');
@@ -65,5 +69,5 @@ export function quotePaidMenu(menu,recipes,projection,scope){
   for(const dish of menu.dishes){const recipe=map.get(dish.recipeId);if(!recipe)fail('Menu references an unavailable canonical recipe');const q=quotePaidRecipe(recipe,projection,scope,dish.portions);dishes.push(q);if(!q.complete)complete=false;else{total+=q.costMinor;if(!isCount(total))fail('Menu cost outside safe integer range');}if(!q.stockComplete)stockComplete=false;
     for(const line of q.stock){const old=items.get(line.itemId)||{...line,requiredBase:0};old.requiredBase+=line.requiredBase;if(!isCount(old.requiredBase))fail('Menu quantity outside safe integer range');items.set(line.itemId,old);}
   }
-  return {menuId:menu.id,priceBasis:'latest_attested_purchase_net',currency:'DKK',costMinor:complete?total:null,complete,stockComplete,dishes,stock:[...items.values()].map(x=>({...x,shortageBase:Math.max(0,x.requiredBase-x.availableBase)}))};
+  return {menuId:menu.id,priceBasis:scope.demo===true?'demo_weighted_stock_net':'latest_attested_purchase_net',currency:'DKK',costMinor:complete?total:null,complete,stockComplete,dishes,stock:[...items.values()].map(x=>({...x,shortageBase:Math.max(0,x.requiredBase-x.availableBase)}))};
 }

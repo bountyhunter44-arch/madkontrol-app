@@ -198,6 +198,28 @@
         "Company-lock applies where relevant"
       ],
       "lastKnownStatus": "active module; provisioner is a registry-ready stub"
+    },
+    "recipe_menu_costing_candidate": {
+      "activeFiles": [
+        "public/modules/drift/recipes.html",
+        "public/modules/drift/menu.html",
+        "public/modules/kalkulation/index.html",
+        "public/modules/paid/paid-module-ui.mjs"
+      ],
+      "backendFunctions": [
+        "functions/modules/integrations/paid-recipe-workspace.cjs:handlePaidRecipeWorkspace"
+      ],
+      "dataCollections": [
+        "paidRecipeWorkspacesV1 (paid only)"
+      ],
+      "deprecatedFiles": [],
+      "noGoRules": [
+        "Do not send demo guest to paid workspace",
+        "No real labels or provider data in demo",
+        "No checkout or live data migration",
+        "Do not treat synthetic stock as attested real purchase data"
+      ],
+      "lastKnownStatus": "Private candidate connected native original product family. Base paid source 341f353f. Explicit generated same native pages for /demo/modules/opskrifter/, /demo/modules/menu/, /demo/modules/kalkulation/. Shared demo gateway and separately reviewed extension only; production NO-GO. See demo-integration/recipe-family/README.md."
     }
   }
 }

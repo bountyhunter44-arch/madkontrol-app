@@ -1,6 +1,6 @@
 import {quotePaidRecipe} from '/modules/kalkulation/paid-stock-pricing.mjs';
-export function renderIndependentList({mode,state,body,button,el,editor,quote}){
- const section=el('section','paid-independent');section.append(el('h3','','Egne '+(mode==='menuplaner'?'menuplaner':'kalkulationer')),el('p','','Selvstændigt arbejdsområde. Manuelle priser dokumenteres af dig. Opskrifter og Lager kan tilknyttes, hvis de er købt.'));
+export function renderIndependentList({mode,state,body,button,el,editor,quote,demo}){
+ const section=el('section','paid-independent');section.append(el('h3','','Egne '+(mode==='menuplaner'?'menuplaner':'kalkulationer')),el('p','',demo?'Fiktive egne planer og lagerpriser.':'Selvstændigt arbejdsområde. Manuelle priser dokumenteres af dig. Opskrifter og Lager kan tilknyttes, hvis de er købt.'));
  if(state.data.canEdit)section.append(button(mode==='menuplaner'?'Opret egen menu':'Opret egen kalkulation',()=>editor(),true));
  const cards=el('div','paid-record-grid');for(const r of state.data.independent||[]){const c=el('article','paid-record-card');c.append(el('h3','',r.name),button('Beregn egen plan',()=>quote(r),true));if(state.data.canEdit)c.append(button('Rediger egen plan',()=>editor(r)));cards.append(c);}
  if(!cards.children.length)cards.append(el('p','paid-empty','Ingen egne planer endnu.'));section.append(cards);body.append(section);
@@ -27,7 +27,7 @@ export function renderIndependentEditor(c,row=null){
 }
 function ratio(n,d){const v=(2n*n+d)/(2n*d);if(v>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Beløb for stort');return Number(v);}
 export async function renderIndependentQuote(c,row){
- const {mode,state,body,call,alive,button,el,clear,money,renderList,scope,message}=c,menu=mode==='menuplaner';const token=++state.requestSerial;clear(body);body.append(button('Tilbage',renderList),el('h3','',row.name));const target=el('div','paid-quote');body.append(target);
+ const {demo,mode,state,body,call,alive,button,el,clear,money,renderList,scope,message}=c,menu=mode==='menuplaner';const token=++state.requestSerial;clear(body);body.append(button('Tilbage',renderList),el('h3','',row.name));const target=el('div','paid-quote');body.append(target);
  try{
   const fresh=await call('load');if(!alive(token))return;if(fresh.companyId!==scope.companyId||fresh.locationId!==scope.locationId||fresh.consumer!==mode)throw Error('Forkert scope');const r=fresh.independent.find(x=>x.id===row.id&&x.version===row.version);if(!r)throw Error('Genindlæs planen.');
   const recipes=new Map(fresh.recipes.map(x=>[x.id,x])),itemIds=[...new Set(r.lines.flatMap(l=>l.source==='inventory'?[l.inventoryItemId]:l.source==='recipe'?(recipes.get(l.recipeId)?.ingredients||[]).map(x=>x.inventoryItemId).filter(Boolean):[]))];
@@ -35,8 +35,8 @@ export async function renderIndependentQuote(c,row){
   let sum=0,complete=true;const details=[];
   for(const l of r.lines){let cost=null,proof='Pris mangler';if(l.source==='manual'){
     if(l.manualPriceMinor!==null){cost=ratio(BigInt(l.manualPriceMinor)*BigInt(l.quantity),BigInt(menu||l.unit==='pcs'?1:1000));proof='Manuelt dokumenteret: '+l.manualEvidence+' (ikke lagerverificeret)';}
-   }else if(l.source==='recipe'&&fresh.recipesConnected&&recipes.has(l.recipeId)){const q=quotePaidRecipe(recipes.get(l.recipeId),projection,scoped,l.quantity);cost=q.costMinor;proof=q.complete?'Opskrift '+l.recipeId+' · Bilag: '+[...new Set(q.lines.map(x=>x.sourceReceiptId))].join(', '):'Forbundet pris mangler';}
-   else if(l.source==='inventory'&&fresh.inventoryConnected){const q=quotePaidRecipe({id:r.id,yieldPortions:1,ingredients:[{ingredientId:l.lineId,inventoryItemId:l.inventoryItemId,quantity:l.quantity,unit:l.unit}]},projection,scoped,1);cost=q.costMinor;proof=q.complete?'Attesteret lagerbilag: '+q.lines[0].sourceReceiptId:'Forbundet lagerpris mangler';}
+   }else if(l.source==='recipe'&&fresh.recipesConnected&&recipes.has(l.recipeId)){const q=quotePaidRecipe(recipes.get(l.recipeId),projection,scoped,l.quantity);cost=q.costMinor;proof=q.complete?(demo?'Fiktiv opskrift – lagerpris':'Opskrift '+l.recipeId+' · Bilag: '+[...new Set(q.lines.map(x=>x.sourceReceiptId))].join(', ')):'Forbundet pris mangler';}
+   else if(l.source==='inventory'&&fresh.inventoryConnected){const q=quotePaidRecipe({id:r.id,yieldPortions:1,ingredients:[{ingredientId:l.lineId,inventoryItemId:l.inventoryItemId,quantity:l.quantity,unit:l.unit}]},projection,scoped,1);cost=q.costMinor;proof=q.complete?(demo?'Fiktiv vægtet lagerpris':'Attesteret lagerbilag: '+q.lines[0].sourceReceiptId):'Forbundet lagerpris mangler';}
    else proof='Forbindelse ikke aktiv – manuel pris bruges ikke automatisk';
    if(cost===null)complete=false;else{sum+=cost;if(!Number.isSafeInteger(sum))throw Error('Beløb for stort');}details.push({name:l.name,cost,proof});}
   clear(target);target.append(el('h4','',complete?'Egen kostpris '+money(sum):'Egen kostpris mangler'));for(const d of details){const line=el('div','paid-quote-line');line.append(el('strong','',d.name),el('span','',money(d.cost)),el('span','',d.proof));target.append(line);}

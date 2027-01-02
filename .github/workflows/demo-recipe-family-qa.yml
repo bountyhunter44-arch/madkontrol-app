@@ -1,0 +1,26 @@
+name: Original native recipe family demo QA
+on:
+  push:
+    branches: ['candidate/full-native-recipes-menu-cost-demo-20270102']
+permissions:
+  contents: read
+jobs:
+  demo-native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check pinned central fixture
+        run: cd qa/demo-recipe-family/central-fixture && sha256sum -c ../central-sha256.txt
+      - name: Domain and syntax
+        run: |
+          node qa/demo-recipe-family/domain.test.cjs
+          for f in public/modules/paid/*.mjs public/modules/kalkulation/paid-stock-pricing.mjs demo-integration/recipe-family/*.cjs; do node --check "$f"; done
+      - run: pip install playwright==1.52.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python qa/demo-recipe-family/browser.test.py

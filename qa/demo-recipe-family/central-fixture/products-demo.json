@@ -1,0 +1,127 @@
+[
+  {
+    "id": "madkontrollen",
+    "name": "Madkontrollen",
+    "description": "Egenkontrol, rutiner, rapporter, risikoanalyse og fødevaredokumentation.",
+    "features": [
+      "Faglig onboarding til virksomhedens aktiviteter",
+      "Risikoanalyse og egenkontrolprogram",
+      "Daglige, ugentlige og månedlige rutiner",
+      "Dokumentation og rapporter",
+      "Klar til kontrolbesøg fra Fødevarestyrelsen"
+    ],
+    "purchaseUrl": "https://demo-madkontrollen.invalid/",
+    "limitations": [
+      "AI må ikke påstå, at en kontrol er udført eller en måling er taget uden et dokumenteret værktøjsresultat.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  },
+  {
+    "id": "regnskab",
+    "name": "EWCP Regnskab",
+    "description": "Bilag, fakturaer, bankafstemning, moms, bogføring og rapportering samlet ét sted.",
+    "features": [
+      "Bilag og leverandørkøb",
+      "Fakturering og betalinger",
+      "Bankafstemning",
+      "Moms og bogføring",
+      "Rapporter og dokumentation"
+    ],
+    "purchaseUrl": "https://demo-regnskab.invalid/",
+    "limitations": [
+      "Betalinger og momsindberetning udføres ikke automatisk af AI.",
+      "Private mailbokse og pc-mapper er ikke automatisk tilgængelige.",
+      "Telefonisk produktvejledning er ikke adgang til kundens regnskabsdata.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  },
+  {
+    "id": "pos",
+    "name": "POS",
+    "description": "Kasse, produkter, salg, betalinger, kvitteringer og dagsafslutning.",
+    "features": [],
+    "purchaseUrl": "https://demo-pos.invalid/",
+    "limitations": [
+      "Salg og betalingsresultater skal hentes fra POS; AI må ikke simulere gennemførte betalinger.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  },
+  {
+    "id": "lagerkontrol",
+    "name": "Lagerkontrol",
+    "description": "Varer, optælling, varemodtagelse, svind, leverandører og lagerbeholdning.",
+    "features": [],
+    "purchaseUrl": "https://demo-lagerkontrol.invalid/",
+    "limitations": [
+      "AI har ikke generel skriveadgang til lageret alene ved at kende modulet.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  },
+  {
+    "id": "recipes",
+    "name": "Opskrifter",
+    "description": "Opskrifter, ingredienser, allergener, kostpriser, menukort og produktionsgrundlag.",
+    "features": [],
+    "purchaseUrl": "https://demo-recipes.invalid/",
+    "limitations": [
+      "Kalkulation kræver faktiske ingredienspriser og antal portioner.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  },
+  {
+    "id": "seo",
+    "name": "SEO",
+    "description": "SEO-kontrol, AI-artikler og billeder, publicering, metadata og konkurrenternes indholdsændringer.",
+    "features": [
+      "Teknisk hjemmesidekontrol",
+      "AI-artikler og valgfri billedgenerering",
+      "Planlagt publicering",
+      "Konkurrentanalyse og ændringshistorik",
+      "SEO-metadata og sitemap"
+    ],
+    "purchaseUrl": "https://demo-seo.invalid/",
+    "limitations": [
+      "AI må kun påstå publicering, når serveren har bekræftet resultatet.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  },
+  {
+    "id": "workforce",
+    "name": "EWCP Time",
+    "description": "Hele medarbejderdriften samlet i ét modul — uden særskilt køb af hvert værktøj.",
+    "features": [
+      "Medarbejdere og roller",
+      "Vagtplan og bemanding",
+      "Tidsregistrering og pauser",
+      "Teams og ansvar",
+      "Fravær",
+      "EU-medarbejdere og dokumentation"
+    ],
+    "purchaseUrl": "https://demo-workforce.invalid/",
+    "limitations": [
+      "Den aktuelle oversigt implementerer medarbejdervisning; katalogets fulde vagtplan-, fraværs- og tidsfunktioner er ikke dokumenteret som komplette her.",
+      "Demo uden faktiske køb, kontakt eller publicering."
+    ],
+    "salesReady": false,
+    "readiness": "awaiting_verification",
+    "evidence": "Fiktiv demo – dette er ikke produktionsstatus."
+  }
+]
